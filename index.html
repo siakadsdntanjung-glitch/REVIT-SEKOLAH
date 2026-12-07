@@ -1190,14 +1190,12 @@ function grafik(){
  P.appendChild(out);DR.grafik=draw;draw();return draw;
 }
 
-var JAB=["Ketua Tim Pelaksana","Sekretaris","Bendahara","Anggota","Pengawas","Konsultan Pengawas","Kepala Sekolah","Komite Sekolah"];
 function petugas(){
  var P=$("p-petugas"),F={},ed=null,dl=null,tb=h("tbody"),err=h("p",{"class":"err",role:"alert"}),
   q=h("input",{type:"search",placeholder:"Cari nama atau jabatan","aria-label":"Cari petugas"});
  function fld(k,l,t,at,cl){var i=h("input",at||{});i.type=t||"text";F[k]=i;return h("label",{"class":cl||""},[h("span",{},[l]),i])}
- var dlist=h("datalist",{id:"jab"},JAB.map(function(j){return h("option",{value:j})}));
  var form=h("form",{"class":"card noprint",novalidate:"",hidden:""},[h("h2",{style:"margin:0;font-size:1.05rem"},["Input data petugas"]),
-  h("div",{"class":"grid"},[fld("nama","Nama lengkap dan gelar *","text",{maxlength:"100"}),fld("jab","Jabatan *","text",{maxlength:"80",list:"jab",placeholder:"Pilih atau ketik jabatan"}),fld("nip","NIP/NIK","text",{maxlength:"30"}),fld("hp","Nomor HP","tel",{maxlength:"20"}),fld("ket","Tugas atau keterangan","text",{maxlength:"200"},"full")]),dlist,err,
+  h("div",{"class":"grid"},[fld("nama","Nama lengkap dan gelar *","text",{maxlength:"100"}),fld("jab","Jabatan *","text",{maxlength:"80",placeholder:"Ketik jabatan"}),fld("nip","NIP/NIK","text",{maxlength:"30"}),fld("hp","Nomor HP","tel",{maxlength:"20"}),fld("ket","Tugas atau keterangan","text",{maxlength:"200"},"full")]),err,
   h("div",{style:"display:flex;gap:8px;margin-top:10px"},[h("button",{type:"submit"},["Simpan"]),h("button",{type:"button","class":"g",onclick:function(){form.hidden=true;ed=null}},["Batal"])])]);
  function open(r){ed=r?r.id:null;err.textContent="";["nama","jab","nip","hp","ket"].forEach(function(k){F[k].value=r?(r[k]||""):""});form.hidden=false;F.nama.focus()}
  form.onsubmit=function(e){
