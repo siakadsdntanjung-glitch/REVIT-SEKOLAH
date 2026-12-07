@@ -44,6 +44,7 @@ th,td{padding:8px 10px;border-bottom:1px solid var(--ln);text-align:left;vertica
 th{background:var(--bg)}td.n,th.n{text-align:right;white-space:nowrap}
 .scroll{max-height:calc(100vh - 140px);overflow:auto}
 .scroll thead th{position:sticky;top:0;z-index:2;box-shadow:inset 0 -1px 0 var(--ln)}
+@media (min-width:1200px){.scroll{overflow:visible;max-height:none}}
 tfoot td{font-weight:700;border-top:2px solid var(--ink)}
 .neg{color:var(--bad);font-weight:700}
 .err{color:var(--bad);font-weight:600;min-height:1.2em;margin:6px 0 0}
@@ -645,10 +646,8 @@ function ledger(key){
    say(e&&e.message==="xls"?"Format .xls (Excel lama) tidak didukung. Buka file di Excel lalu simpan sebagai .xlsx atau .csv.":e&&e.message==="browser"?"Browser ini belum mendukung baca file .xlsx. Simpan file sebagai .csv lalu impor, atau perbarui browser.":"File tidak dapat dibaca. Pastikan berformat .xlsx atau .csv dan sesuai format dari tombol \u201cUnduh format\u201d.",1)});
  };
  var xb=c.pj?[]:[
-  h("button",{type:"button","class":"g",onclick:function(){fi.click()}},["Impor Excel"]),
-  h("button",{type:"button","class":"g",onclick:function(){try{XL.download(XL.template(key),"Format-"+nm()+".xlsx")}catch(e){say("Gagal membuat file format.",1)}}},["Unduh format"]),
   h("button",{type:"button","class":"g",onclick:function(){try{XL.download(XL.exportData(key),nm()+"_"+today()+".xlsx")}catch(e){say("Gagal membuat file Excel.",1)}}},["Unduh Excel"]),fi];
- P.appendChild(h("div",{"class":"bar noprint"},[h("label",{},[h("span",{},["Saldo awal (Rp)"]),saldo]),h("label",{},[h("span",{},["Tanggal saldo awal"]),sdt]),h("button",{type:"button",onclick:function(){open(null)}},["Tambah transaksi"]),h("label",{style:"flex:1 1 240px"},[h("span",{},["Cari transaksi"]),qin]),printBtn()].concat(xb)));
+ P.appendChild(h("div",{"class":"bar noprint"},[h("label",{},[h("span",{},["Saldo awal (Rp)"]),saldo]),h("label",{},[h("span",{},["Tanggal saldo awal"]),sdt]),].concat(c.pj?[h("button",{type:"button",onclick:function(){open(null)}},["Tambah transaksi"])]:[],[h("label",{style:"flex:1 1 240px"},[h("span",{},["Cari transaksi"]),qin]),printBtn()],xb)));
  P.appendChild(imp);if(srBox)P.appendChild(srBox);if(key==="tunai"){P.appendChild(tnote);P.appendChild(tw)}
  if(key==="bku"||key==="tunai")P.appendChild(h("p",{"class":"nt noprint"},["Pajak ikut dimuat otomatis dari Buku Pajak: pajak yang dipungut/dipotong dicatat sebagai penerimaan, dan setoran pajak (kolom Disetor di Buku Pajak) dicatat sebagai pengeluaran. Input dan ubah setoran hanya di Buku Pajak."]));
  if(key==="pajak"){var pc=h("input",{type:"checkbox",style:"width:auto;margin:3px 0 0"});pc.checked=pjOpt();pc.onchange=function(){db.pjo={pung:pc.checked};save();draw()};
@@ -765,7 +764,7 @@ function lap(){
  var DOCS=[["all","Semua dokumen (Kwitansi, BAST, Nota Pesan, Hasil Pemeriksaan, PKS)"],["kw","Kwitansi"],["bt","BAST (Berita Acara Serah Terima)"],["np","Nota Pesan"],["pb","Hasil Pemeriksaan Barang"],["pk","Dokumen PKS (Perjanjian Kerja Sama)"]];
  src.value="tunai";
  DOCS.forEach(function(o){jen.appendChild(h("option",{value:o[0]},[o[1]]))});jen.value="all";
- var FD=[["pen","Nama penerima/penyedia/toko","text","kw np bt pb pk"],["pj","Nama pimpinan/penerima","text","kw bt pk"],["jab","Jabatan pimpinan","text","bt pk"],["alamat","Alamat penyedia","text","np bt pk","full"],["npwp","NPWP penyedia","text","np bt pk"],["tp","Tanggal dokumen","date","kw np bt pb pk"],["nok","No. kwitansi","text","kw"],["non","No. nota pesan","text","np"],["nob","No. BAST","text","bt"],["nopb","No. berita acara pemeriksaan","text","pb"],["nop","No. PKS","text","pk"],["tm","Tanggal mulai kerja sama","date","pk"],["ts","Tanggal selesai","date","pk"],["bayar","Ketentuan pembayaran","text","pk","full"]];
+ var FD=[["pen","Nama penerima/penyedia/toko","text","kw np bt pb pk"],["pj","Nama pimpinan/penerima","text","kw bt pk"],["jab","Jabatan pimpinan","text","bt pk"],["alamat","Alamat penyedia","text","np bt pk","full"],["npwp","NPWP penyedia","text","np bt pk"],["tp","Tanggal dokumen","date","kw np bt pb pk"],["nok","No. kwitansi (otomatis dari No. bukti; isi hanya jika No. bukti kosong)","text","kw"],["non","No. nota pesan","text","np"],["nob","No. BAST","text","bt"],["nopb","No. berita acara pemeriksaan","text","pb"],["nop","No. PKS","text","pk"],["tm","Tanggal mulai kerja sama","date","pk"],["ts","Tanggal selesai","date","pk"],["bayar","Ketentuan pembayaran","text","pk","full"]];
  FD.forEach(function(f){var i=h("input",{type:f[2],maxlength:"200"});IN[f[0]]=i;i.oninput=function(){if(dk){dk[f[0]]=i.value;upd()}};
   var l=h("label",{"class":f[4]||""},[h("span",{},[f[1]]),i]);FL.push({l:l,d:f[3]});gf.appendChild(l)});
  function sum(){return dk?dk.items.reduce(function(a,x){return a+(Number(x.q)||0)*(Number(x.h)||0)},0):0}
@@ -847,7 +846,7 @@ function lap(){
  function bKw(){
   var m=db.m,amt=row.b,pot=(row.tx||[]).reduce(function(a,x){return a+x.v},0),rows=[["Sudah terima dari","Bendahara "+(m.sekolah||"sekolah")],["Uang sejumlah","Rp"+rp(amt)],["Terbilang",tbl0(amt)],["Untuk pembayaran",row.uraian+(row.bukti?" (bukti "+row.bukti+")":"")]];
   if(pot>0){rows.push(["Potongan pajak",row.tx.map(function(x){return x.j+" Rp"+rp(x.v)}).join(", ")],["Jumlah dibayarkan","Rp"+rp(amt-pot)])}
-  return [h("div",{"class":"ttl"},["KWITANSI"]),h("div",{"class":"nmr"},["No. "+V(dk.nok)]),kv(rows),sg([["Yang menerima,",V(dk.pj||dk.pen,"(.....................)"),""],["Bendahara",V(m.bend,"(.....................)"),m.bd_nip]],dtl()),sg([["Mengetahui,\nKepala Sekolah",V(m.kepsek,"(.....................)"),m.kep_nip]])];
+  return [h("div",{"class":"ttl"},["KWITANSI"]),h("div",{"class":"nmr"},["No. "+V(row.bukti||dk.nok)]),kv(rows),sg([["Yang menerima,",V(dk.pj||dk.pen,"(.....................)"),""],["Bendahara",V(m.bend,"(.....................)"),m.bd_nip]],dtl()),sg([["Mengetahui,\nKepala Sekolah",V(m.kepsek,"(.....................)"),m.kep_nip]])];
  }
  function bNp(){
   var m=db.m,t=sum();
