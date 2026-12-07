@@ -42,6 +42,8 @@ main{flex:1;min-width:0}
 table{width:100%;border-collapse:collapse;min-width:800px;font-size:.9rem}
 th,td{padding:8px 10px;border-bottom:1px solid var(--ln);text-align:left;vertical-align:top}
 th{background:var(--bg)}td.n,th.n{text-align:right;white-space:nowrap}
+.scroll{max-height:calc(100vh - 140px);overflow:auto}
+.scroll thead th{position:sticky;top:0;z-index:2;box-shadow:inset 0 -1px 0 var(--ln)}
 tfoot td{font-weight:700;border-top:2px solid var(--ink)}
 .neg{color:var(--bad);font-weight:700}
 .err{color:var(--bad);font-weight:600;min-height:1.2em;margin:6px 0 0}
@@ -68,10 +70,10 @@ tr.sub td{color:var(--mu);font-size:.88rem}
 .tag{display:inline-block;border:1px solid var(--br);color:var(--br);border-radius:99px;padding:0 8px;font-size:.75rem;font-weight:700}
 .phead,.sign{display:none}
 @media print{
- body{background:#fff;color:#000}.noprint,aside,details,.top button{display:none!important}
+ body{background:#fff;color:#000}.noprint,aside,details,.top,.top button{display:none!important}
  .app{display:block}.phead{display:block;text-align:center;margin-bottom:10px}.phead h2{margin:0;font-size:1.2rem}
  .sign{display:grid;grid-template-columns:1fr 1fr;gap:20px;text-align:center;margin-top:28px}.sign i{display:block;height:64px}
- .scroll{overflow:visible;border:0}table{min-width:0;font-size:.8rem}.docs{grid-template-columns:1fr 1fr}
+ .scroll{overflow:visible;max-height:none;border:0}.scroll thead th{position:static;box-shadow:none}table{min-width:0;font-size:.8rem}.docs{grid-template-columns:1fr 1fr}
  @page{margin:12mm}
  .scroll table{border-collapse:collapse;width:100%}
  .scroll th,.scroll td{border:1px solid #000;color:#000;padding:5px 7px}
@@ -698,17 +700,18 @@ function docs(){
   h("div",{"class":"grid"},[fl,h("label",{},[h("span",{},["Nama folder / kategori"]),F.kat]),h("label",{},[h("span",{},["Tanggal"]),F.tgl]),h("label",{"class":"full"},[h("span",{},["Keterangan"]),F.ket])]),en,err,
   h("div",{style:"display:flex;gap:8px;margin-top:10px"},[h("button",{type:"submit"},["Simpan"]),h("button",{type:"button","class":"g",onclick:function(){form.hidden=true;ed=null}},["Batal"])])]);
  function open(d){ed=d?d.id:null;err.textContent="";F.file.value="";fl.hidden=!!d;en.hidden=!(d&&d.did);F.kat.value=d?d.kat:"";F.tgl.value=d?d.tgl:today();F.ket.value=d?d.ket:"";form.hidden=false;F.ket.focus()}
- function retry(d){if(busy)return;if(!on()){info.textContent="Atur Google Drive terlebih dahulu.";return}busy=true;info.textContent="Mengunggah ulang…";send(d,d.src,function(){busy=false;save();draw();info.textContent=d.up==="ok"?"Berhasil diunggah ke Google Drive.":"Gagal: "+d.ue})}
+ function retry(d){if(busy)return;if(!on()){info.textContent="Atur Google Drive terlebih dahulu.";return}if(!d.src){info.textContent="Salinan foto tidak ada di browser ini. Hapus lalu unggah ulang fotonya.";return}busy=true;info.textContent="Mengunggah ulang…";send(d,d.src,function(){busy=false;save();draw();info.textContent=d.up==="ok"?"Berhasil diunggah ke Google Drive.":"Gagal: "+d.ue})}
  form.onsubmit=function(e){
   e.preventDefault();if(busy)return;var ket=F.ket.value.trim(),kat=F.kat.value.trim();
   if(!kat){err.textContent="Nama folder/kategori wajib diisi.";return}
   if(!F.tgl.value){err.textContent="Tanggal wajib diisi.";return}
   if(ed){db.d=db.d.map(function(d){return d.id===ed?Object.assign({},d,{kat:kat,tgl:F.tgl.value,ket:ket}):d});save();fillKat();form.hidden=true;ed=null;draw();return}
   var fs=Array.prototype.slice.call(F.file.files);if(!fs.length){err.textContent="Pilih minimal satu foto.";return}
+  if(!on()){err.textContent="Atur Google Drive terlebih dahulu (☁ Pengaturan Google Drive). Foto disimpan di Google Drive, bukan di Firebase.";set.open=true;return}
   var tgl=F.tgl.value,use=on(),i=0,bad=0,fail=0,okc=0;busy=true;err.textContent="Memproses foto…";
   (function nx(){
    if(i>=fs.length){busy=false;save();fillKat();draw();
-    var t=[];if(okc)t.push(okc+" foto terunggah ke Google Drive.");if(fail)t.push(fail+" foto tersimpan di aplikasi tetapi belum terunggah (gunakan Unggah ulang).");if(!use)t.push("Google Drive belum diatur, foto hanya tersimpan di aplikasi.");if(bad)t.push(bad+" file bukan gambar yang valid dan dilewati.");
+    var t=[];if(okc)t.push(okc+" foto terunggah ke Google Drive.");if(fail)t.push(fail+" foto belum terunggah ke Google Drive dan hanya tersimpan sementara di browser ini (gunakan Unggah ulang).");if(!use)t.push("Google Drive belum diatur, foto hanya tersimpan di aplikasi.");if(bad)t.push(bad+" file bukan gambar yang valid dan dilewati.");
     info.textContent=t.join(" ");err.textContent="";form.hidden=true;return}
    var f=fs[i++];
    shrink(f,function(src){
@@ -728,7 +731,7 @@ function docs(){
    else if(d.up==="gagal"){ac.appendChild(h("span",{"class":"neg",title:d.ue||""},["⚠ Belum terunggah "]));ac.appendChild(h("button",{type:"button","class":"s",onclick:function(){retry(d)}},["Unggah ulang"]));ac.appendChild(document.createTextNode(" "))}
    if(dl===d.id)confirmBtns(ac,d.did?"Hapus foto? (file di Google Drive tidak ikut terhapus)":"Hapus foto?",function(){db.d=db.d.filter(function(z){return z.id!==d.id});dl=null;save();draw()},function(){dl=null;draw()});
    else{ac.appendChild(h("button",{type:"button","class":"s g",onclick:function(){open(d)}},["Edit"]));ac.appendChild(document.createTextNode(" "));ac.appendChild(h("button",{type:"button","class":"s d",onclick:function(){dl=d.id;draw()}},["Hapus"]))}
-   var im=h("img",{alt:d.ket||d.kat});im.src=d.src;
+   var im=h("img",{alt:d.ket||d.kat});im.src=d.src||(d.did?"https://drive.google.com/thumbnail?id="+encodeURIComponent(d.did)+"&sz=w800":"");im.onerror=function(){im.alt="Pratinjau tidak tersedia, buka lewat tautan Drive"};
    grid.appendChild(h("div",{"class":"doc"},[im,h("div",{},[h("span",{"class":"tag"},[d.kat]),h("div",{},[d.ket||""]),h("div",{"class":"mu"},[dt(d.tgl)]),ac])]));
   });
  }
@@ -1385,14 +1388,14 @@ function cloudPush(){
  if(CL.busy)return CL.cur.then(function(){return CL.pend?cloudPush():0});
  CL.busy=true;
  if(!db._t){db._t=Date.now();localPut()}
- var t=db._t,ph={},ids={},base="sekolah/"+CU;
- var m=Object.assign({},db,{d:(db.d||[]).map(function(x){var y=Object.assign({},x);ids[x.id]=1;if(y.src){ph[x.id]=y.src;delete y.src;y.f=1}else if(CL.ph[x.id])y.f=1;return y})});
+ var t=db._t,ph={},ids={},del={},base="sekolah/"+CU;
+ var m=Object.assign({},db,{d:(db.d||[]).map(function(x){var y=Object.assign({},x);ids[x.id]=1;if(y.up){delete y.src;if(CL.ph[x.id])del[x.id]=1}else if(y.src){ph[x.id]=y.src;delete y.src;y.f=1}else if(CL.ph[x.id])y.f=1;return y})});
  var up={main:JSON.stringify(m),t:t};
  Object.keys(ph).forEach(function(id){if(!CL.ph[id])up["foto/"+id]=ph[id]});
- Object.keys(CL.ph).forEach(function(id){if(!ids[id])up["foto/"+id]=null});
+ Object.keys(CL.ph).forEach(function(id){if(!ids[id]||del[id])up["foto/"+id]=null});
  CL.t=t;
  CL.cur=fd.ref(base).update(up).then(function(){
-  var n={};Object.keys(ph).forEach(function(id){n[id]=1});Object.keys(CL.ph).forEach(function(id){if(ids[id])n[id]=1});CL.ph=n;
+  var n={};Object.keys(ph).forEach(function(id){n[id]=1});Object.keys(CL.ph).forEach(function(id){if(ids[id]&&!del[id])n[id]=1});CL.ph=n;
   CL.busy=false;CL.pend=db._t!==t;
   if(CL.pend)return cloudPush();
   setStat("☁ Tersimpan di cloud");
@@ -1418,7 +1421,7 @@ function cloudInit(local){
    cm.d.forEach(function(x){if(lm[x.id])x.src=lm[x.id]});res=cm;
   }
   CL.t=cT;
-  var need=(res.d||[]).filter(function(x){return !x.src&&CL.ph[x.id]});
+  var need=(res.d||[]).filter(function(x){return !x.src&&CL.ph[x.id]&&!x.up});
   return withTimeout(Promise.all(need.map(function(x){return fd.ref(base+"/foto/"+x.id).once("value").then(function(sn){if(sn.val())x.src=sn.val()})})),60000).then(function(){
    return {db:res,fail:false,dirty:!useCloud&&lT>0};
   });
