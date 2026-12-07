@@ -94,10 +94,16 @@ tr.sub td{color:var(--mu);font-size:.88rem}
 .hb .v{text-align:right;white-space:nowrap}
 @media (max-width:560px){.hb{grid-template-columns:1fr auto}.hb .tr{grid-column:1/-1;order:3}}
 @media print{.ch text{fill:#000!important}.ch .gl{stroke:#999!important}.pg,.pg i,.hb .tr,.hb .tr i,.ch .bi,.ch .bo,.ch .ln,.ch .ar{-webkit-print-color-adjust:exact;print-color-adjust:exact}.card{break-inside:avoid;border-color:#999}}
+#auth{position:fixed;inset:0;z-index:100;background:var(--bg);overflow:auto;padding:16px;display:flex}
+#auth[hidden],.app[hidden]{display:none}
+.ac{margin:auto;width:100%;max-width:470px;background:var(--sf);border:1px solid var(--ln);border-top:4px solid var(--ac);border-radius:8px;padding:20px}
+.ac h1{font-size:1.2rem}.ac h2{margin:14px 0 4px;font-size:1.05rem}.ac label{display:block;margin-top:10px}
+.ac .lk{display:flex;gap:14px;flex-wrap:wrap;margin-top:14px}.ac .lk button{background:none;border:0;color:var(--br);text-decoration:underline;padding:0;font-weight:600}
 </style>
 </head>
 <body>
-<div class="app">
+<div id="auth"><div class="ac"><p class="nt">Memuat…</p></div></div>
+<div class="app" id="app" hidden>
 <aside id="side" class="noprint">
  <div class="brand"><b class="sn">(Nama sekolah)</b><small>Revitalisasi sekolah</small></div>
  <nav id="nav" role="tablist" aria-label="Menu" aria-orientation="vertical"></nav>
@@ -106,6 +112,7 @@ tr.sub td{color:var(--mu);font-size:.88rem}
  <div class="top">
   <div><button id="mb" class="mb g noprint" type="button" aria-controls="side" aria-expanded="false">☰ Menu</button><h1>Administrasi Keuangan Revitalisasi Sekolah</h1><p class="sub">Buku Kas Umum, Buku Pembantu Tunai, Buku Pajak, dan Dokumentasi.</p></div>
   <div class="noprint" style="display:flex;gap:8px;flex-wrap:wrap">
+   <span id="sync" class="sub" role="status" style="align-self:center"></span><button id="rl" class="s g" type="button" hidden>Muat ulang</button><span id="who" class="sub" style="align-self:center"></span><button id="lo" class="g" type="button">Keluar</button>
    <button id="bk" class="g" type="button">Cadangkan (unduh)</button>
    <button id="rs" class="g" type="button">Pulihkan</button><input id="rf" type="file" accept="application/json,.json" hidden>
    
@@ -121,18 +128,22 @@ tr.sub td{color:var(--mu);font-size:.88rem}
  <section id="p-grafik" class="panel" hidden></section>
  <section id="p-doc" class="panel" hidden></section>
  <section id="p-lap" class="panel" hidden></section>
+ <section id="p-verif" class="panel" hidden></section>
 </main>
 </div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script>
 (function(){
-var KEY="adm-keuangan-revitalisasi-v1",$=function(i){return document.getElementById(i)};
+var LEG="adm-keuangan-revitalisasi-v1",KEY=null,$=function(i){return document.getElementById(i)};
 var CFG={
  bku:{t:"Buku Kas Umum",i:"Penerimaan",o:"Pengeluaran",bl:"No. bukti"},
  tunai:{t:"Buku Pembantu Kas Tunai",i:"Penerimaan",o:"Pengeluaran",bl:"No. bukti"},
  pajak:{t:"Buku Pembantu Pajak",i:"Dipungut/dipotong",o:"Disetor",bl:"NTPN/No. bukti",pj:1}
 };
 var PJ=["PPN","PPh 21","PPh 22","PPh 23","PPh 4(2) final","Pajak daerah","Lainnya"];
-var DR={};
+var DR={},PJL=0;
 /* Tabel TER PPh 21 bulanan (Lampiran PP 58/2023 / PMK 168/2023): [batas atas penghasilan bruto sebulan, tarif %] */
 var TER={A:[[5400000,0],[5650000,0.25],[5950000,0.5],[6300000,0.75],[6750000,1],[7500000,1.25],[8550000,1.5],[9650000,1.75],[10050000,2],[10350000,2.25],[10700000,2.5],[11050000,3],[11600000,3.5],[12500000,4],[13750000,5],[15100000,6],[16950000,7],[19750000,8],[24150000,9],[26450000,10],[28000000,11],[30050000,12],[32400000,13],[35400000,14],[39100000,15],[43850000,16],[47800000,17],[51400000,18],[56300000,19],[62200000,20],[68600000,21],[77500000,22],[89000000,23],[103000000,24],[125000000,25],[157000000,26],[206000000,27],[337000000,28],[454000000,29],[550000000,30],[695000000,31],[910000000,32],[1400000000,33],[1e18,34]],B:[[6200000,0],[6500000,0.25],[6850000,0.5],[7300000,0.75],[9200000,1],[10750000,1.5],[11250000,2],[11600000,2.5],[12600000,3],[13600000,4],[14950000,5],[16400000,6],[18450000,7],[21850000,8],[26000000,9],[27700000,10],[29350000,11],[31450000,12],[33950000,13],[37100000,14],[41100000,15],[45800000,16],[49500000,17],[53800000,18],[58500000,19],[64000000,20],[71000000,21],[80000000,22],[93000000,23],[109000000,24],[129000000,25],[163000000,26],[211000000,27],[374000000,28],[459000000,29],[555000000,30],[704000000,31],[957000000,32],[1405000000,33],[1e18,34]],C:[[6600000,0],[6950000,0.25],[7350000,0.5],[7800000,0.75],[8850000,1],[9800000,1.25],[10950000,1.5],[11200000,1.75],[12050000,2],[12950000,3],[14150000,4],[15550000,5],[17050000,6],[19500000,7],[22700000,8],[26600000,9],[28100000,10],[30100000,11],[32600000,12],[35400000,13],[38900000,14],[43000000,15],[47400000,16],[51200000,17],[55800000,18],[60400000,19],[66700000,20],[74500000,21],[83200000,22],[95600000,23],[110000000,24],[134000000,25],[169000000,26],[221000000,27],[390000000,28],[463000000,29],[561000000,30],[709000000,31],[965000000,32],[1419000000,33],[1e18,34]]};
 var BEL=[["","Tanpa pajak (pengeluaran biasa)"],["brg","Pembelian barang"],["jasa","Pembelian jasa (penyedia badan usaha PT/CV)"],["sew","Sewa selain tanah dan/atau bangunan"],["tkg","Upah tukang (PPh Pasal 21)"],["kns","Honorarium tim teknis perencana/pengawas (konsultansi konstruksi)"],["p2sp","Honorarium P2SP (PPh Pasal 21)"],["kon","Pekerjaan konstruksi oleh kontraktor (di luar panduan)"]];
@@ -182,20 +193,40 @@ var KAT=["Kondisi awal (0%)","Progres pekerjaan","Hasil akhir (100%)","Nota/kuit
 var db,cur="bku",rebuild=[];
 function blank(){return {m:{sekolah:"",tahun:String(new Date().getFullYear()),kepsek:"",bend:""},L:{bku:{s:0,r:[]},tunai:{s:0,r:[]},pajak:{s:0,r:[]}},d:[],p:[],dok:{}}}
 function ok(x){return x&&x.m&&x.L&&["bku","tunai","pajak"].every(function(k){return x.L[k]&&Array.isArray(x.L[k].r)})&&Array.isArray(x.d)}
-function load(){try{var x=JSON.parse(localStorage.getItem(KEY));if(ok(x)){x.p=Array.isArray(x.p)?x.p:[];x.dok=x.dok&&typeof x.dok==="object"?x.dok:{};return x}}catch(e){}return blank()}
+function load(){if(!KEY)return blank();try{var x=JSON.parse(localStorage.getItem(KEY));if(ok(x)){x.p=Array.isArray(x.p)?x.p:[];x.dok=x.dok&&typeof x.dok==="object"?x.dok:{};return x}}catch(e){}return blank()}
 function printBtn(){return h("button",{type:"button","class":"g",onclick:function(){window.print()}},["Cetak"])}
 function msg(t){$("msg").textContent=t||""}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(db));msg("")}catch(e){msg("Penyimpanan browser penuh atau tidak tersedia. Cadangkan data, lalu hapus foto yang tidak perlu.")}}
+function localPut(){
+ try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch(e){}
+ try{localStorage.setItem(KEY,JSON.stringify(Object.assign({},db,{d:(db.d||[]).map(function(x){var y=Object.assign({},x);delete y.src;return y})})));return true}catch(e){}
+ return false;
+}
+function save(){if(!KEY)return;db._t=Date.now();var lo=localPut();msg(lo||CL.ok?"":"Penyimpanan browser penuh atau tidak tersedia. Cadangkan data.");cloudQueue()}
 function h(t,a,c){var e=document.createElement(t);for(var k in a){if(k==="class")e.className=a[k];else if(k.slice(0,2)==="on")e[k]=a[k];else e.setAttribute(k,a[k])}(c||[]).forEach(function(x){e.appendChild(typeof x==="string"?document.createTextNode(x):x)});return e}
 function rp(n){return Number(n||0).toLocaleString("id-ID")}
 function dt(s){var p=(s||"").split("-");return p.length===3?p[2]+"/"+p[1]+"/"+p[0]:(s||"")}
 function today(){return new Date().toISOString().slice(0,10)}
 function uid(){return "i"+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 /* Buku Pembantu Tunai: setiap transaksi BKU yang nilainya ada di kolom Pengeluaran otomatis menjadi pengeluaran tunai (mulai tanggal saldo awal tunai). */
-function autoRows(key){
- if(key!=="tunai")return [];
+function autoBku(){
  var sd=db.L.tunai.sd;
  return db.L.bku.r.filter(function(q){return q.b>0&&(!sd||q.tgl>=sd)}).map(function(q){return {id:"auto-"+q.id,auto:1,src:"bku",srcId:q.id,tgl:q.tgl,bukti:q.bukti||"",uraian:q.uraian,pen:((db.dok&&db.dok[q.id])||{}).pen||q.pen||"",a:0,b:q.b}});
+}
+/* Pajak -> BKU dan Tunai: pajak yang dipungut/dipotong = penerimaan, setoran pajak (kolom Disetor di Buku Pajak) = pengeluaran.
+   Belanja di BKU dicatat bruto, jadi pajak yang ditahan bendahara harus muncul sebagai penerimaan lalu keluar saat disetor. */
+function pjOpt(){return !(db.pjo&&db.pjo.pung===false)}
+function pajakAuto(key){
+ var sd=db.L[key].sd,out=[],ok=function(t){return /^\d{4}-\d{2}-\d{2}$/.test(t||"")&&(!sd||t>=sd)};
+ if(pjOpt()){
+  db.L.bku.r.forEach(function(q){if(ok(q.tgl))(q.tx||[]).forEach(function(x){if(x.v>0)out.push({id:"auto-pm-"+q.id+"-"+x.j,auto:1,pj:1,lbl:"Otomatis dari Buku Pajak",tgl:q.tgl,bukti:q.bukti||"",uraian:"Pemungutan "+x.j+" atas: "+q.uraian,a:x.v,b:0})})});
+  db.L.pajak.r.forEach(function(p){if(p.a>0&&ok(p.tgl))out.push({id:"auto-pp-"+p.id,auto:1,pj:1,lbl:"Otomatis dari Buku Pajak",tgl:p.tgl,bukti:p.bukti||"",uraian:"Pemungutan "+(p.jenis||"pajak")+(p.uraian?": "+p.uraian:""),a:p.a,b:0})});
+ }
+ db.L.pajak.r.forEach(function(p){if(p.b>0&&ok(p.tgl))out.push({id:"auto-sp-"+p.id,auto:1,pj:1,lbl:"Otomatis dari Buku Pajak",tgl:p.tgl,bukti:p.bukti||"",uraian:"Setoran "+(p.jenis||"pajak")+(p.uraian?": "+p.uraian:""),a:0,b:p.b})});
+ return out;
+}
+function autoRows(key){
+ if(key!=="tunai"&&key!=="bku")return [];
+ return (key==="tunai"?autoBku():[]).concat(pajakAuto(key));
 }
 function confirmBtns(c,label,yes,no){c.appendChild(h("span",{},[label+" "]));c.appendChild(h("button",{type:"button","class":"s d",onclick:yes},["Ya, hapus"]));c.appendChild(document.createTextNode(" "));c.appendChild(h("button",{type:"button","class":"s g",onclick:no},["Batal"]))}
 
@@ -555,16 +586,17 @@ function ledger(key){
    if(qs&&!hit(r,qs))return;mc++;fa+=r.a;fb+=r.b;
    var td=function(t,cl){return h("td",{"class":cl||""},[t])},ac=h("td",{"class":"noprint"});
    if(r.m){ac.appendChild(h("span",{"class":"nt"},["Dari Master "]));ac.appendChild(h("button",{type:"button","class":"s g",onclick:function(){show("master")}},["Ke Master"]))}
-   else if(r.auto){ac.appendChild(h("span",{"class":"nt"},["Otomatis dari BKU"]));if(r.src){ac.appendChild(document.createTextNode(" "));ac.appendChild(h("button",{type:"button","class":"s",onclick:function(){DR.openLap("bku",r.srcId)}},["Cetak"]))}}
+   else if(r.auto){ac.appendChild(h("span",{"class":"nt"},[r.lbl||"Otomatis dari BKU"]));if(r.pj){ac.appendChild(document.createTextNode(" "));ac.appendChild(h("button",{type:"button","class":"s g",onclick:function(){show("pajak")}},["Ke Buku Pajak"]))}if(r.src){ac.appendChild(document.createTextNode(" "));ac.appendChild(h("button",{type:"button","class":"s",onclick:function(){DR.openLap("bku",r.srcId)}},["Cetak"]))}}
    else if(dl===r.id){confirmBtns(ac,"Hapus?",function(){L.r=L.r.filter(function(z){return z.id!==r.id});dl=null;save();draw()},function(){dl=null;draw()})}
    else{if(r.b>0&&key==="tunai"){ac.appendChild(h("button",{type:"button","class":"s",onclick:function(){DR.openLap(key,r.id)}},["Cetak"]));ac.appendChild(document.createTextNode(" "))}ac.appendChild(h("button",{type:"button","class":"s g",onclick:function(){open(r)}},["Edit"]));ac.appendChild(document.createTextNode(" "));ac.appendChild(h("button",{type:"button","class":"s d",onclick:function(){dl=r.id;draw()}},["Hapus"]))}
    var cells=[td(dt(r.tgl)),td(r.bukti),td(r.uraian)];if(r.pen)cells[2].appendChild(h("div",{"class":"nt"},["Penerima: "+r.pen]));if(key==="tunai"&&!r.auto&&r.b>0)cells[2].appendChild(h("div",{"class":"nt",style:"color:var(--bad)"},["⚠ Pengeluaran manual (lama)"+(db.L.bku.r.some(function(q){return q.b===r.b&&q.tgl===r.tgl})?", kemungkinan dobel dengan BKU":"")]));
-   if(key==="bku"&&r.tx){cells[2].appendChild(h("div",{"class":"nt"},[(r.tx.length?r.tx.map(function(x){return x.j+" Rp"+rp(x.v)}).join(", "):"Tanpa pajak")+" | Dibayar ke rekanan Rp"+rp(r.net)+(r.warn?" | "+r.warn:"")]))}if(c.pj)cells.push(td(r.jenis||""));
+   if(key==="bku"&&r.tx){cells[2].appendChild(h("div",{"class":"nt"},[(r.tx.length?r.tx.map(function(x){return x.j+" Rp"+rp(x.v)}).join(", "):"Tanpa pajak")+" | Dibayar ke rekanan Rp"+rp(r.net)+(r.warn?" | "+r.warn:"")]))}if(key==="pajak"&&!r.auto&&r.b>0)cells[2].appendChild(h("div",{"class":"nt"},["Setoran ini otomatis tercatat sebagai pengeluaran di Buku Kas Umum dan Buku Pembantu Tunai"]));if(c.pj)cells.push(td(r.jenis||""));
    cells.push(td(r.a?rp(r.a):"","n"),td(r.b?rp(r.b):"","n"),td(rp(bal),"n"+(bal<0?" neg":"")),ac);
    tb.appendChild(h("tr",{},cells));
   });
   if(qs&&arr.length&&!mc)tb.appendChild(h("tr",{},[h("td",{colspan:String(n),"class":"empty"},["Tidak ada transaksi yang cocok dengan pencarian."])]));
   if(key==="bku"){if(DR.pajak)DR.pajak();if(DR.tunai)DR.tunai()}
+  if(key==="pajak"&&!PJL){PJL=1;try{if(DR.bku)DR.bku();if(DR.tunai)DR.tunai()}finally{PJL=0}}
   tf.textContent="";
   if(qs)tf.appendChild(h("tr",{},[h("td",{colspan:String(n-4)},["Jumlah hasil pencarian ("+mc+" dari "+arr.length+" transaksi)"]),h("td",{"class":"n"},[rp(fa)]),h("td",{"class":"n"},[rp(fb)]),h("td"),h("td",{"class":"noprint"})]));
   tf.appendChild(h("tr",{},[h("td",{colspan:String(n-4)},["Jumlah"]),h("td",{"class":"n"},[rp(ti)]),h("td",{"class":"n"},[rp(to)]),h("td",{"class":"n"+(bal<0?" neg":"")},[rp(bal)]),h("td",{"class":"noprint"})]));
@@ -616,6 +648,9 @@ function ledger(key){
   h("button",{type:"button","class":"g",onclick:function(){try{XL.download(XL.exportData(key),nm()+"_"+today()+".xlsx")}catch(e){say("Gagal membuat file Excel.",1)}}},["Unduh Excel"]),fi];
  P.appendChild(h("div",{"class":"bar noprint"},[h("label",{},[h("span",{},["Saldo awal (Rp)"]),saldo]),h("label",{},[h("span",{},["Tanggal saldo awal"]),sdt]),h("button",{type:"button",onclick:function(){open(null)}},["Tambah transaksi"]),h("label",{style:"flex:1 1 240px"},[h("span",{},["Cari transaksi"]),qin]),printBtn()].concat(xb)));
  P.appendChild(imp);if(srBox)P.appendChild(srBox);if(key==="tunai"){P.appendChild(tnote);P.appendChild(tw)}
+ if(key==="bku"||key==="tunai")P.appendChild(h("p",{"class":"nt noprint"},["Pajak ikut dimuat otomatis dari Buku Pajak: pajak yang dipungut/dipotong dicatat sebagai penerimaan, dan setoran pajak (kolom Disetor di Buku Pajak) dicatat sebagai pengeluaran. Input dan ubah setoran hanya di Buku Pajak."]));
+ if(key==="pajak"){var pc=h("input",{type:"checkbox",style:"width:auto;margin:3px 0 0"});pc.checked=pjOpt();pc.onchange=function(){db.pjo={pung:pc.checked};save();draw()};
+  P.appendChild(h("div",{"class":"card noprint"},[h("label",{style:"display:flex;gap:8px;align-items:flex-start;font-weight:400"},[pc,h("span",{},["Catat pajak yang dipungut/dipotong sebagai penerimaan di Buku Kas Umum dan Buku Pembantu Tunai (disarankan). Belanja di BKU dicatat penuh (bruto), sehingga pajak yang ditahan bendahara dicatat sebagai penerimaan lalu keluar lagi saat disetor. Matikan hanya bila pungutan pajak sudah Anda catat sendiri sebagai penerimaan, agar tidak dobel."])]),h("p",{"class":"nt",style:"margin:8px 0 0"},["Setoran pajak: tambahkan transaksi di sini, isi kolom Disetor dan NTPN pada kolom No. bukti. Otomatis masuk sebagai pengeluaran di Buku Kas Umum dan Buku Pembantu Tunai."])]))}
  if(c.pj)P.appendChild(cfgBox());
  P.appendChild(form);
  P.appendChild(h("div",{"class":"scroll"},[h("table",{},[h("thead",{},[th]),tb,tf])]));
@@ -1242,16 +1277,218 @@ function show(k){cur=k;if(k==="lap"&&DR.lap)DR.lap();if(k==="tunai"&&DR.tunai)DR
 tabs.forEach(function(t){var b=h("button",{type:"button",role:"tab","data-k":t[0],onclick:function(){show(t[0])}},[t[1]]);$("nav").appendChild(b)});
 $("mb").onclick=function(){var o=$("side").classList.toggle("open");$("mb").setAttribute("aria-expanded",String(o))};
 $("bk").onclick=function(){
- try{var u=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:"application/json"})),a=document.createElement("a");a.href=u;a.download="cadangan-keuangan-revitalisasi-"+today()+".json";document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},1000);msg("")}
+ try{var u=URL.createObjectURL(new Blob([JSON.stringify(Object.assign({},db,{_u:CU}))],{type:"application/json"})),a=document.createElement("a");a.href=u;a.download="cadangan-keuangan-revitalisasi-"+today()+".json";document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},1000);msg("")}
  catch(e){msg("Gagal membuat file cadangan.")}
 };
 $("rs").onclick=function(){$("rf").click()};
 $("rf").onchange=function(){
  var f=$("rf").files[0];if(!f)return;var fr=new FileReader();
- fr.onload=function(){try{var x=JSON.parse(fr.result);if(!ok(x))throw 0;x.p=Array.isArray(x.p)?x.p:[];x.dok=x.dok&&typeof x.dok==="object"?x.dok:{};db=x;save();init();show(cur);msg("Data berhasil dipulihkan.")}catch(e){msg("File cadangan tidak valid.")}$("rf").value=""};
+ fr.onload=function(){try{var x=JSON.parse(fr.result);if(!ok(x))throw 0;if(((x._u&&x._u!==CU)||(x.m.sekolah&&db.m.sekolah&&x.m.sekolah!==db.m.sekolah))&&!confirm("File cadangan ini tampaknya milik sekolah/akun lain. Memulihkan akan menimpa SELURUH data akun ini. Lanjutkan?")){msg("Pemulihan dibatalkan.");$("rf").value="";return}delete x._u;x.p=Array.isArray(x.p)?x.p:[];x.dok=x.dok&&typeof x.dok==="object"?x.dok:{};db=x;save();init();show(cur);msg("Data berhasil dipulihkan.")}catch(e){msg("File cadangan tidak valid.")}$("rf").value=""};
  fr.readAsText(f);
 };
-db=load();init();show(db.m.sekolah?"bku":"profil");
+/* ===== LOGIN, PENDAFTARAN SEKOLAH, LUPA PASSWORD, VERIFIKASI ADMIN (Firebase Auth + Realtime Database) ===== */
+var FBC={apiKey:"AIzaSyB1HQySS-vn5shIIXDeDO4OIGKHs2BDrm0",authDomain:"pulsaku-8814f.firebaseapp.com",databaseURL:"https://pulsaku-8814f-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"pulsaku-8814f",storageBucket:"pulsaku-8814f.firebasestorage.app",messagingSenderId:"934771737760",appId:"1:934771737760:web:2c35d272011f4816d075c5",measurementId:"G-Q6PF5Z7XLV"};
+var fa=null,fd=null,started=false,busy=false,CU=null;
+var STL={pending:"Menunggu verifikasi",approved:"Disetujui",rejected:"Ditolak",blocked:"Dinonaktifkan"};
+function emsg(e){
+ var c=(e&&e.code)||"",t=String((e&&e.message)||""),m={
+  "auth/email-already-in-use":"Email sudah terdaftar. Silakan masuk, atau gunakan Lupa password.",
+  "auth/invalid-email":"Format email tidak valid.",
+  "auth/weak-password":"Password terlalu lemah. Gunakan minimal 6 karakter.",
+  "auth/wrong-password":"Email atau password salah.","auth/user-not-found":"Email atau password salah.","auth/invalid-credential":"Email atau password salah.",
+  "auth/too-many-requests":"Terlalu banyak percobaan. Tunggu beberapa saat lalu coba lagi.",
+  "auth/network-request-failed":"Gagal terhubung ke internet. Periksa koneksi Anda.","timeout":"Koneksi ke cloud terlalu lama. Periksa internet Anda.",
+  "auth/operation-not-allowed":"Login Email/Password belum diaktifkan di Firebase Authentication."};
+ if(m[c])return m[c];
+ if(/permission[_ ]denied/i.test(c+" "+t))return "Akses ditolak oleh aturan Realtime Database. Pastikan Rules sudah dipasang (lihat file database.rules.json).";
+ return "Terjadi kesalahan"+(c?" ("+c+")":"")+". Coba lagi.";
+}
+function doClaim(uid){return fd.ref("meta/adminUid").transaction(function(c){return c===null?uid:undefined}).then(function(r){return r.snapshot.val()===uid})}
+function saveProf(uid,d,email){
+ return doClaim(uid).then(function(adm){
+  var p={nama:d.nama,npsn:d.npsn,kontak:d.kontak,hp:d.hp,email:email,role:adm?"admin":"sekolah",status:adm?"approved":"pending",dibuat:Date.now()};
+  return fd.ref("users/"+uid).set(p).then(function(){return p});
+ });
+}
+function authUI(view,err,okm){
+ var A=$("auth"),box=h("div",{"class":"ac"}),er=h("p",{"class":"err",role:"alert"},[err||""]),ok2=h("p",{"class":"nt",role:"status"},[okm||""]),F={};
+ A.textContent="";A.hidden=false;$("app").hidden=true;
+ function fl(k,l,type,at){var i=h("input",Object.assign({type:type||"text",maxlength:"120"},at||{}));F[k]=i;return h("label",{},[h("span",{},[l]),i])}
+ function lk(items){return h("div",{"class":"lk"},items.map(function(x){return h("button",{type:"button",onclick:x[1]},[x[0]])}))}
+ function frm(title,fields,btnText,fn,links){
+  var b=h("button",{type:"submit",style:"margin-top:14px"},[btnText]);
+  var f=h("form",{novalidate:""},[h("h2",{},[title])].concat(fields,[er,ok2,b]));
+  f.onsubmit=function(e){e.preventDefault();er.textContent="";ok2.textContent="";b.disabled=true;fn(b)};
+  box.appendChild(f);if(links)box.appendChild(lk(links));
+ }
+ box.appendChild(h("h1",{},["Administrasi Keuangan Revitalisasi Sekolah"]));
+ if(view==="masuk"){
+  frm("Masuk",[fl("em","Email","email",{autocomplete:"username"}),fl("pw","Password","password",{autocomplete:"current-password",maxlength:"100"})],"Masuk",function(b){
+   var em=F.em.value.trim(),pw=F.pw.value;
+   if(!em||!pw){er.textContent="Email dan password wajib diisi.";b.disabled=false;return}
+   fa.signInWithEmailAndPassword(em,pw).catch(function(e){er.textContent=emsg(e);b.disabled=false});
+  },[["Daftarkan sekolah baru",function(){authUI("daftar")}],["Lupa password?",function(){authUI("lupa")}]]);
+ }else if(view==="daftar"||view==="lengkapi"){
+  var cu=view==="lengkapi"?fa.currentUser:null,fields=[fl("nama","Nama sekolah","text"),fl("npsn","NPSN (8 digit)","text",{inputmode:"numeric",maxlength:"8"}),fl("kontak","Nama penanggung jawab","text"),fl("hp","No. HP/WhatsApp","tel",{maxlength:"20"})];
+  if(!cu)fields.push(fl("em","Email (untuk masuk)","email",{autocomplete:"username"}),fl("pw","Password (minimal 6 karakter)","password",{autocomplete:"new-password",maxlength:"100"}),fl("pw2","Ulangi password","password",{autocomplete:"new-password",maxlength:"100"}));
+  frm(cu?"Lengkapi data pendaftaran sekolah":"Daftarkan sekolah",fields,cu?"Simpan":"Daftar",function(b){
+   var d={nama:F.nama.value.trim(),npsn:F.npsn.value.trim(),kontak:F.kontak.value.trim(),hp:F.hp.value.trim()},em=cu?cu.email:F.em.value.trim(),pw=cu?"":F.pw.value;
+   function bad(t){er.textContent=t;b.disabled=false}
+   if(!d.nama||!d.kontak||!d.hp||!em)return bad("Semua isian wajib diisi.");
+   if(!/^\d{8}$/.test(d.npsn))return bad("NPSN harus 8 digit angka.");
+   if(!cu){if(pw.length<6)return bad("Password minimal 6 karakter.");if(pw!==F.pw2.value)return bad("Ulangi password tidak sama.")}
+   if(cu){saveProf(cu.uid,d,em).then(function(){route(cu)}).catch(function(e){bad(emsg(e))});return}
+   var u=null;busy=true;
+   fa.createUserWithEmailAndPassword(em,pw).then(function(c){u=c.user;return saveProf(u.uid,d,em)}).then(function(){busy=false;route(u)}).catch(function(e){busy=false;if(u){authUI("lengkapi",emsg(e));return}bad(emsg(e))});
+  },[[cu?"Keluar":"Sudah punya akun? Masuk",function(){if(cu)fa.signOut();else authUI("masuk")}]]);
+  box.appendChild(h("p",{"class":"nt"},[cu?"":"Akun yang pertama kali mendaftar menjadi admin. Pendaftar berikutnya aktif setelah diverifikasi admin."]));
+ }else if(view==="lupa"){
+  frm("Lupa password",[h("p",{"class":"nt"},["Masukkan email akun Anda. Tautan untuk mengatur ulang password akan dikirim ke email tersebut."]),fl("em","Email","email",{autocomplete:"username"})],"Kirim tautan reset",function(b){
+   var em=F.em.value.trim();if(!em){er.textContent="Email wajib diisi.";b.disabled=false;return}
+   fa.sendPasswordResetEmail(em).catch(function(e){if(e&&e.code==="auth/user-not-found")return;throw e}).then(function(){ok2.textContent="Jika email terdaftar, tautan untuk mengatur ulang password sudah dikirim. Periksa kotak masuk dan folder spam.";b.disabled=false}).catch(function(e){er.textContent=emsg(e);b.disabled=false});
+  },[["Kembali ke Masuk",function(){authUI("masuk")}]]);
+ }else if(view==="memuat"){
+  box.appendChild(h("p",{"class":"nt",role:"status"},["Memuat data sekolah dari cloud…"]));
+ }else if(view==="cloudgagal"){
+  box.appendChild(h("h2",{},["Data belum bisa dimuat dari cloud"]));box.appendChild(er);
+  box.appendChild(h("p",{"class":"nt"},["Aplikasi dibuka setelah status akun dan data sekolah berhasil dimuat dari cloud, agar tidak menimpa data yang sudah tersimpan."]));
+  box.appendChild(lk([["Coba lagi",function(){location.reload()}],["Keluar",function(){fa.signOut()}]]));
+ }else if(view==="status"){
+  var p=arguments[3]||{},u0=fa.currentUser;
+  var T={pending:"Pendaftaran sekolah Anda sudah diterima dan menunggu verifikasi admin. Anda dapat masuk ke aplikasi setelah disetujui.",rejected:"Pendaftaran sekolah ini ditolak oleh admin. Hubungi admin untuk informasi lebih lanjut.",blocked:"Akun ini dinonaktifkan oleh admin. Hubungi admin untuk informasi lebih lanjut."};
+  box.appendChild(h("h2",{},["Status pendaftaran: "+(STL[p.status]||p.status)]));
+  box.appendChild(h("p",{},[(p.nama||"")+" — "+(u0?u0.email:"")]));
+  box.appendChild(h("p",{"class":p.status==="pending"?"nt":"err"},[T[p.status]||"Status akun tidak dikenali."]));
+  box.appendChild(lk([["Periksa status",function(){route(u0)}],["Keluar",function(){fa.signOut()}]]));
+ }
+ A.appendChild(box);
+}
+function route(u){
+ withTimeout(fd.ref("users/"+u.uid).once("value"),10000).then(function(s){
+  var p=s.val();
+  if(!p){authUI("lengkapi");return}
+  if(p.status==="approved"){try{localStorage.setItem(LEG+"-prof-"+u.uid,JSON.stringify({nama:p.nama,role:p.role,status:"approved"}))}catch(e){}if(!started){started=true;startApp(u,p)}return}
+  authUI("status","","",p);
+ }).catch(function(e){
+  /* tidak tersambung: bila akun ini pernah disetujui di perangkat ini, buka dengan data di browser (mode offline) */
+  var pr=null;try{pr=JSON.parse(localStorage.getItem(LEG+"-prof-"+u.uid))}catch(x){}
+  if(pr&&pr.status==="approved"){if(!started){started=true;startApp(u,pr)}return}
+  authUI("cloudgagal",emsg(e));
+ });
+}
+/* ===== Penyimpanan cloud: data tiap sekolah di Realtime Database, jalur sekolah/<uid> (hanya pemilik akun yang bisa baca/tulis) =====
+   main = seluruh data (JSON teks, tanpa foto), t = waktu ubah terakhir, foto/<id> = satu foto per simpul. Browser tetap menyimpan salinan. */
+var CL={ok:false,t:0,ph:{},timer:null,busy:false,pend:false,stale:false,cur:null};
+function setStat(t,w,btn){$("sync").textContent=t;$("sync").style.color=w?"var(--bad)":"";$("rl").hidden=!btn}
+function cloudQueue(){if(!CL.ok||CL.stale)return;CL.pend=true;setStat("☁ Menyimpan…");clearTimeout(CL.timer);CL.timer=setTimeout(cloudPush,1200)}
+function cloudPush(){
+ if(!CL.ok||CL.stale)return Promise.resolve();
+ clearTimeout(CL.timer);
+ if(CL.busy)return CL.cur.then(function(){return CL.pend?cloudPush():0});
+ CL.busy=true;
+ if(!db._t){db._t=Date.now();localPut()}
+ var t=db._t,ph={},ids={},base="sekolah/"+CU;
+ var m=Object.assign({},db,{d:(db.d||[]).map(function(x){var y=Object.assign({},x);ids[x.id]=1;if(y.src){ph[x.id]=y.src;delete y.src;y.f=1}else if(CL.ph[x.id])y.f=1;return y})});
+ var up={main:JSON.stringify(m),t:t};
+ Object.keys(ph).forEach(function(id){if(!CL.ph[id])up["foto/"+id]=ph[id]});
+ Object.keys(CL.ph).forEach(function(id){if(!ids[id])up["foto/"+id]=null});
+ CL.t=t;
+ CL.cur=fd.ref(base).update(up).then(function(){
+  var n={};Object.keys(ph).forEach(function(id){n[id]=1});Object.keys(CL.ph).forEach(function(id){if(ids[id])n[id]=1});CL.ph=n;
+  CL.busy=false;CL.pend=db._t!==t;
+  if(CL.pend)return cloudPush();
+  setStat("☁ Tersimpan di cloud");
+ }).catch(function(e){
+  CL.busy=false;CL.pend=true;setStat("⚠ Belum tersimpan ke cloud ("+emsg(e).replace(/\.$/,"")+"). Mencoba lagi…",true);
+  clearTimeout(CL.timer);CL.timer=setTimeout(cloudPush,15000);
+ });
+ return CL.cur;
+}
+function cloudFlush(){clearTimeout(CL.timer);return CL.ok&&!CL.stale&&CL.pend?cloudPush():Promise.resolve()}
+function withTimeout(pr,ms){return Promise.race([pr,new Promise(function(_,rej){setTimeout(function(){rej({code:"timeout"})},ms)})])}
+function cloudInit(local){
+ var base="sekolah/"+CU,lT=local._t||(JSON.stringify(local)!==JSON.stringify(blank())?1:0);
+ return withTimeout(Promise.all([fd.ref(base+"/t").once("value"),fd.ref(base+"/main").once("value")]),12000).then(function(r){
+  var cT=Number(r[0].val())||0,raw=r[1].val(),cm=null;
+  if(raw){try{cm=JSON.parse(raw)}catch(e){cm=null}}
+  if(cm&&!ok(cm))cm=null;
+  CL.ph={};if(cm)cm.d.forEach(function(x){if(x.f)CL.ph[x.id]=1});
+  var useCloud=!!cm&&cT>=lT,res=local;
+  if(useCloud){
+   var lm={};(local.d||[]).forEach(function(x){if(x.src)lm[x.id]=x.src});
+   cm.p=Array.isArray(cm.p)?cm.p:[];cm.dok=cm.dok&&typeof cm.dok==="object"?cm.dok:{};cm._t=cT;
+   cm.d.forEach(function(x){if(lm[x.id])x.src=lm[x.id]});res=cm;
+  }
+  CL.t=cT;
+  var need=(res.d||[]).filter(function(x){return !x.src&&CL.ph[x.id]});
+  return withTimeout(Promise.all(need.map(function(x){return fd.ref(base+"/foto/"+x.id).once("value").then(function(sn){if(sn.val())x.src=sn.val()})})),60000).then(function(){
+   return {db:res,fail:false,dirty:!useCloud&&lT>0};
+  });
+ }).catch(function(e){return {db:local,fail:true,err:e,hasLocal:lT>0}});
+}
+function startApp(u,p){
+ CU=u.uid;KEY=LEG+"-"+u.uid;
+ /* data lama di browser ini (sebelum ada login) dipindahkan ke akun admin sekali saja */
+ if(p.role==="admin"){try{if(localStorage.getItem(KEY)===null&&localStorage.getItem(LEG)!==null)localStorage.setItem(KEY,localStorage.getItem(LEG))}catch(e){}}
+ authUI("memuat");
+ cloudInit(load()).then(function(r){
+  if(r.fail&&!r.hasLocal){authUI("cloudgagal",emsg(r.err));return}
+  db=r.db;if(!r.fail)localPut();
+  $("who").textContent=(p.nama||u.email)+(p.role==="admin"?" (Admin)":"");
+  if(p.role==="admin"){tabs.push(["verif","✅  Verifikasi Sekolah"]);$("nav").appendChild(h("button",{type:"button",role:"tab","data-k":"verif",onclick:function(){show("verif")}},[tabs[tabs.length-1][1]]));verifPanel(u)}
+  fd.ref("users/"+u.uid+"/status").on("value",function(sn){var v=sn.val();if(v&&v!=="approved")location.reload()});
+  $("rl").onclick=function(){location.reload()};
+  window.onbeforeunload=function(e){if(CL.ok&&!CL.stale&&CL.pend){e.preventDefault();e.returnValue=""}};
+  $("auth").hidden=true;$("app").hidden=false;
+  init();show(db.m.sekolah?"bku":"profil");
+  if(r.fail){CL.ok=false;setStat("⚠ Tidak tersambung ke cloud: data hanya di browser ini dan belum disinkronkan. Muat ulang saat sudah online.",true,true);return}
+  CL.ok=true;
+  fd.ref("sekolah/"+u.uid+"/t").on("value",function(sn){var v=Number(sn.val())||0;if(CL.ok&&v>CL.t){CL.stale=true;clearTimeout(CL.timer);setStat("⚠ Data diubah dari perangkat lain. Muat ulang untuk mengambil versi terbaru dan jangan lanjut mengedit di halaman ini.",true,true)}});
+  if(r.dirty){CL.pend=true;cloudPush()}else setStat("☁ Tersimpan di cloud");
+ });
+}
+function verifPanel(me){
+ var P=$("p-verif"),data={},er=h("p",{"class":"err",role:"alert"}),tb=h("tbody"),
+  fs=h("select",{"aria-label":"Filter status"},[["pending","Menunggu verifikasi"],["approved","Disetujui"],["rejected","Ditolak"],["blocked","Dinonaktifkan"],["all","Semua"]].map(function(o){return h("option",{value:o[0]},[o[1]])}));
+ function act(uid,st){er.textContent="";fd.ref("users/"+uid+"/status").set(st).catch(function(e){er.textContent=emsg(e)})}
+ function draw(){
+  var all=Object.keys(data).map(function(k){return Object.assign({uid:k},data[k])}),n=all.filter(function(x){return x.status==="pending"}).length;
+  var bt=document.querySelector('#nav [data-k="verif"]');if(bt)bt.textContent="✅  Verifikasi Sekolah"+(n?" ("+n+")":"");
+  var rows=all.filter(function(x){return fs.value==="all"||x.status===fs.value}).sort(function(a,b){return (b.dibuat||0)-(a.dibuat||0)});
+  tb.textContent="";
+  if(!rows.length)tb.appendChild(h("tr",{},[h("td",{colspan:"7","class":"empty"},["Tidak ada pendaftaran pada filter ini."])]));
+  rows.forEach(function(x){
+   var ac=h("td",{"class":"noprint"});
+   if(x.uid===me.uid)ac.appendChild(h("span",{"class":"nt"},["Admin (Anda)"]));
+   else{
+    if(x.status!=="approved")ac.appendChild(h("button",{type:"button","class":"s",onclick:function(){act(x.uid,"approved")}},[x.status==="pending"?"Setujui":"Aktifkan"]));
+    if(x.status==="pending"){ac.appendChild(document.createTextNode(" "));ac.appendChild(h("button",{type:"button","class":"s d",onclick:function(){act(x.uid,"rejected")}},["Tolak"]))}
+    if(x.status==="approved")ac.appendChild(h("button",{type:"button","class":"s d",onclick:function(){act(x.uid,"blocked")}},["Nonaktifkan"]));
+   }
+   tb.appendChild(h("tr",{},[h("td",{},[x.nama||""]),h("td",{},[x.npsn||""]),h("td",{},[(x.kontak||"")+(x.hp?" / "+x.hp:"")]),h("td",{},[x.email||""]),h("td",{},[x.dibuat?dt(new Date(x.dibuat).toISOString().slice(0,10)):""]),h("td",{},[STL[x.status]||x.status||""]),ac]));
+  });
+ }
+ fs.onchange=draw;
+ P.textContent="";
+ P.appendChild(h("div",{"class":"phead"},[h("h2",{},["Verifikasi Sekolah"])]));
+ P.appendChild(h("p",{"class":"nt"},["Anda admin karena akun pertama yang mendaftar. Sekolah yang mendaftar baru bisa memakai aplikasi setelah Anda setujui di sini."]));
+ P.appendChild(h("div",{"class":"bar noprint"},[h("label",{},[h("span",{},["Tampilkan"]),fs])]));
+ P.appendChild(er);
+ P.appendChild(h("div",{"class":"scroll"},[h("table",{},[h("thead",{},[h("tr",{},["Nama sekolah","NPSN","Penanggung jawab / HP","Email","Tgl daftar","Status","Aksi"].map(function(x){return h("th",{},[x])}))]),tb])]));
+ fd.ref("users").on("value",function(sn){data=sn.val()||{};draw()},function(e){er.textContent=emsg(e)});
+}
+$("lo").onclick=function(){if(!fa)return;cloudFlush().then(function(){fa.signOut()})};
+if(typeof firebase==="undefined"){
+ $("auth").textContent="";$("auth").appendChild(h("div",{"class":"ac"},[h("h1",{},["Administrasi Keuangan Revitalisasi Sekolah"]),h("p",{"class":"err"},["Layanan login tidak dapat dimuat. Periksa koneksi internet lalu muat ulang halaman."]),h("button",{type:"button",onclick:function(){location.reload()}},["Muat ulang"])]));
+}else{
+ firebase.initializeApp(FBC);fa=firebase.auth();fd=firebase.database();
+ fa.onAuthStateChanged(function(u){
+  if(busy)return;
+  if(started){if(!u||u.uid!==CU)location.reload();return}
+  if(!u){authUI("masuk");return}
+  route(u);
+ });
+}
 })();
 </script>
 </body>
