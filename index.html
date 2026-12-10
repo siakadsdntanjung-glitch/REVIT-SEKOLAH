@@ -151,7 +151,7 @@ var DR={},PJL=0;
 var TER={A:[[5400000,0],[5650000,0.25],[5950000,0.5],[6300000,0.75],[6750000,1],[7500000,1.25],[8550000,1.5],[9650000,1.75],[10050000,2],[10350000,2.25],[10700000,2.5],[11050000,3],[11600000,3.5],[12500000,4],[13750000,5],[15100000,6],[16950000,7],[19750000,8],[24150000,9],[26450000,10],[28000000,11],[30050000,12],[32400000,13],[35400000,14],[39100000,15],[43850000,16],[47800000,17],[51400000,18],[56300000,19],[62200000,20],[68600000,21],[77500000,22],[89000000,23],[103000000,24],[125000000,25],[157000000,26],[206000000,27],[337000000,28],[454000000,29],[550000000,30],[695000000,31],[910000000,32],[1400000000,33],[1e18,34]],B:[[6200000,0],[6500000,0.25],[6850000,0.5],[7300000,0.75],[9200000,1],[10750000,1.5],[11250000,2],[11600000,2.5],[12600000,3],[13600000,4],[14950000,5],[16400000,6],[18450000,7],[21850000,8],[26000000,9],[27700000,10],[29350000,11],[31450000,12],[33950000,13],[37100000,14],[41100000,15],[45800000,16],[49500000,17],[53800000,18],[58500000,19],[64000000,20],[71000000,21],[80000000,22],[93000000,23],[109000000,24],[129000000,25],[163000000,26],[211000000,27],[374000000,28],[459000000,29],[555000000,30],[704000000,31],[957000000,32],[1405000000,33],[1e18,34]],C:[[6600000,0],[6950000,0.25],[7350000,0.5],[7800000,0.75],[8850000,1],[9800000,1.25],[10950000,1.5],[11200000,1.75],[12050000,2],[12950000,3],[14150000,4],[15550000,5],[17050000,6],[19500000,7],[22700000,8],[26600000,9],[28100000,10],[30100000,11],[32600000,12],[35400000,13],[38900000,14],[43000000,15],[47400000,16],[51200000,17],[55800000,18],[60400000,19],[66700000,20],[74500000,21],[83200000,22],[95600000,23],[110000000,24],[134000000,25],[169000000,26],[221000000,27],[390000000,28],[463000000,29],[561000000,30],[709000000,31],[965000000,32],[1419000000,33],[1e18,34]]};
 var BEL=[["","Tanpa pajak (pengeluaran biasa)"],["brg","Pembelian barang"],["jasa","Pembelian jasa (penyedia badan usaha PT/CV)"],["sew","Sewa selain tanah dan/atau bangunan"],["tkg","Upah tukang (PPh Pasal 21)"],["kns","Honorarium tim teknis perencana/pengawas (konsultansi konstruksi)"],["p2sp","Honorarium P2SP (PPh Pasal 21)"],["kon","Pekerjaan konstruksi oleh kontraktor (di luar panduan)"]];
 var KUAL={p2sp:[["PNS golongan I/II (0%)",0],["PNS golongan III (5%)",5],["PNS golongan IV (15%)",15],["Non-PNS/pegawai tetap, TER kategori A (TK/0, TK/1, K/0)","A"],["Non-PNS/pegawai tetap, TER kategori B (TK/2, TK/3, K/1, K/2)","B"],["Non-PNS/pegawai tetap, TER kategori C (K/3)","C"],["Masyarakat/bukan pegawai (progresif mulai 5%)",5]],kon:[["SBU kecil / SKK perorangan (1,75%)",1.75],["SBU menengah, besar, spesialis (2,65%)",2.65],["Tanpa sertifikat (4%)",4]],kns:[["Memiliki SKK (3,5%)",3.5],["Tidak memiliki SKK (6%)",6]]};
-function TR(){return Object.assign({ppn:11,p22:1.5,p23:2,kali:2,batas:2000000},db.tr||{})}
+function TR(){return Object.assign({ppn:11,p22:1.5,p23:2,kali:2,batas:2000000,ppnAll:1},db.tr||{})}
 function hitung(amt,bel,pkp,npwp,ki,hari){
  if(!bel||!(amt>0))return null;
  var t=TR(),L=[],sw=String(db.m.status||"").toLowerCase()==="swasta",mul=npwp?1:t.kali,warn="",hj,big=false;
@@ -172,8 +172,9 @@ function hitung(amt,bel,pkp,npwp,ki,hari){
  }
  var dpp=Math.round(amt/(1+t.ppn/100));
  big=!sw&&dpp>t.batas;
- hj=(pkp||big)?dpp:amt;
- if(big)add("PPN",t.ppn);
+ var ppnOn=!sw&&(Number(t.ppnAll)!==0||big);
+ hj=(pkp||ppnOn)?dpp:amt;
+ if(ppnOn)add("PPN",t.ppn);
  if(bel==="brg"&&big)add("PPh 22",t.p22*mul);
  if(bel==="jasa"||bel==="sew")add("PPh 23",t.p23*mul);
  if(KUAL[bel]){var k=KUAL[bel][ki]||KUAL[bel][0];add("PPh 4(2) final",k[1])}
@@ -186,10 +187,13 @@ function cfgBox(){
   i.onchange=function(){db.tr=db.tr||{};var v=Number(i.value);if(isNaN(v)||v<0){i.value=TR()[f[0]];return}db.tr[f[0]]=v;save();if(DR.bku)DR.bku();if(DR.pajak)DR.pajak()};
   g.appendChild(h("label",{},[h("span",{},[f[1]]),i]));
  });
+ var pa=h("input",{type:"checkbox",style:"width:auto"});pa.checked=Number(t.ppnAll)!==0;
+ pa.onchange=function(){db.tr=db.tr||{};db.tr.ppnAll=pa.checked?1:0;save();if(DR.bku)DR.bku();if(DR.pajak)DR.pajak()};
+ g.appendChild(h("label",{style:"display:flex;gap:6px;align-items:center;font-weight:400;align-self:end"},[pa,h("span",{},["Pungut PPN pada semua pengeluaran (tanpa batas nilai)"])]));
  var rcm=h("span",{"class":"nt"}),rc=h("button",{type:"button","class":"s g",onclick:function(){var n=0;db.L.bku.r.forEach(function(r){if(r.bel&&r.b>0){var hh=hitung(r.b,r.bel,r.pkp==="ya",r.npwp!=="tidak",Number(r.kual)||0,r.hari);if(hh){r.tx=hh.L;r.hj=hh.hj;r.net=hh.net;if(hh.warn)r.warn=hh.warn;else delete r.warn;n++}}});save();if(DR.bku)DR.bku();if(DR.pajak)DR.pajak();rcm.textContent=" "+n+" transaksi BKU dihitung ulang."}},["Hitung ulang pajak semua transaksi BKU"]);
  return h("details",{"class":"noprint"},[h("summary",{},["Pengaturan tarif pajak otomatis"]),g,
   h("p",{"class":"nt"},["Jenis sekolah (dari Profil Sekolah): "+(db.m.status||"Negeri")+". Sekolah swasta tidak memungut PPh 22 dan PPN."]),
-  h("p",{"class":"nt"},["Mengikuti panduan Ringkasan Pajak Pengelolaan Dana Revitalisasi Sekolah: PPh 22 pembelian barang 1,5%; PPh 23 jasa badan usaha dan sewa 2%; PPN 11% atas nilai di atas Rp2.000.000 (PKP maupun non-PKP, sekolah negeri); PPh 4(2) honorarium tim teknis 3,5% (memiliki SKK) atau 6% (tanpa SKK); PPh 21 upah tukang 0% sampai Rp450.000 per hari dan 0,5% di atas itu. Nilai transaksi yang diinput dianggap sudah termasuk PPN. Pengali tanpa NPWP adalah tambahan aplikasi dan tidak ada di panduan; biarkan NPWP = Ya agar sama dengan panduan. Honorarium P2SP (PPh 21): PNS golongan I/II 0%, III 5%, IV 15% (final); non-PNS memakai TER bulanan kategori A/B/C menurut status PTKP; masyarakat 5% (lapisan pertama progresif). Masa pajak Desember untuk pegawai tetap memakai tarif Pasal 17 dan perlu dihitung manual. Perubahan tarif atau profil berlaku untuk transaksi baru; tekan tombol di bawah untuk transaksi lama."]),
+  h("p",{"class":"nt"},["Mengikuti panduan Ringkasan Pajak Pengelolaan Dana Revitalisasi Sekolah: PPh 22 pembelian barang 1,5%; PPh 23 jasa badan usaha dan sewa 2%; PPN 11% atas nilai di atas Rp2.000.000 (PKP maupun non-PKP, sekolah negeri); bila opsi \u201cPungut PPN pada semua pengeluaran\u201d dicentang (bawaan), PPN 11% dihitung untuk setiap pengeluaran barang/jasa/sewa/konstruksi tanpa batas nilai (batas Rp2.000.000 tetap dipakai untuk PPh 22); PPh 4(2) honorarium tim teknis 3,5% (memiliki SKK) atau 6% (tanpa SKK); PPh 21 upah tukang 0% sampai Rp450.000 per hari dan 0,5% di atas itu. Nilai transaksi yang diinput dianggap sudah termasuk PPN. Pengali tanpa NPWP adalah tambahan aplikasi dan tidak ada di panduan; biarkan NPWP = Ya agar sama dengan panduan. Honorarium P2SP (PPh 21): PNS golongan I/II 0%, III 5%, IV 15% (final); non-PNS memakai TER bulanan kategori A/B/C menurut status PTKP; masyarakat 5% (lapisan pertama progresif). Masa pajak Desember untuk pegawai tetap memakai tarif Pasal 17 dan perlu dihitung manual. Perubahan tarif atau profil berlaku untuk transaksi baru; tekan tombol di bawah untuk transaksi lama."]),
   h("div",{},[rc,rcm])]);
 }
 var KAT=["Kondisi awal (0%)","Progres pekerjaan","Hasil akhir (100%)","Nota/kuitansi","Lainnya"];
@@ -768,7 +772,7 @@ function lap(){
  FD.forEach(function(f){var i=h("input",{type:f[2],maxlength:"200"});IN[f[0]]=i;i.oninput=function(){if(dk){dk[f[0]]=i.value;upd()}};
   var l=h("label",{"class":f[4]||""},[h("span",{},[f[1]]),i]);FL.push({l:l,d:f[3]});gf.appendChild(l)});
  function sum(){return dk?dk.items.reduce(function(a,x){return a+(Number(x.q)||0)*(Number(x.h)||0)},0):0}
- function newDok(r){return {pen:"",pj:"",jab:"Pemilik/Direktur",alamat:"",npwp:"",tp:r.tgl,nok:"",non:"",nob:"",nopb:"",nop:"",tm:r.tgl,ts:"",bayar:"Pembayaran dilakukan setelah pekerjaan/barang diterima dengan baik dan sesuai, dikurangi pajak yang berlaku.",items:[{n:r.uraian,q:1,u:"paket",h:r.b,k:"Baik, sesuai spesifikasi"}]}}
+ function newDok(r){var pt=petMatch(r.uraian);return {pen:pt?pt.nama:"",pj:pt?pt.nama:"",jab:pt&&pt.jab?pt.jab:"Pemilik/Direktur",alamat:"",npwp:"",tp:r.tgl,nok:"",non:"",nob:"",nopb:"",nop:"",tm:r.tgl,ts:"",bayar:"Pembayaran dilakukan setelah pekerjaan/barang diterima dengan baik dan sesuai, dikurangi pajak yang berlaku.",items:[{n:r.uraian,q:1,u:"paket",h:r.b,k:"Baik, sesuai spesifikasi"}]}}
  function updTot(){var t=sum();tot.textContent="Total item: Rp"+rp(t)+(row&&Math.abs(t-row.b)>0.5?" — berbeda dari nilai transaksi Rp"+rp(row.b)+". Sesuaikan harga satuan.":" — sama dengan nilai transaksi.")}
  function upd(){db.dok[row.id]=dk;save();updTot();draw()}
  function itemsUI(){
@@ -815,6 +819,7 @@ function lap(){
  }
  function pick(){
   row=db.L[src.value].r.filter(function(r){return r.id===sel.value})[0]||null;dk=row?(db.dok[row.id]||newDok(row)):null;
+  if(dk&&!dk.pen&&!dk.pj&&!row.pen){var pt=petMatch(row.uraian);if(pt){dk.pen=pt.nama;dk.pj=pt.nama;if(!dk.jab||dk.jab==="Pemilik/Direktur")dk.jab=pt.jab||dk.jab}}
   gf.hidden=itBox.hidden=pmBox.hidden=!row;ring.textContent=row?dt(row.tgl)+" | "+(row.bukti||"-")+(row.pen?" | "+row.pen:"")+" | "+row.uraian+" | Rp"+rp(row.b):"";
   if(row){FD.forEach(function(f){IN[f[0]].value=dk[f[0]]||(f[0]==="pen"?(row.pen||""):"")});itemsUI();pemUI();updTot();vis()}
   draw();
@@ -844,7 +849,7 @@ function lap(){
  }
  function pihak(){var m=db.m;return [m.kepsek,m.kep_nip,"Kepala "+(m.sekolah||"sekolah")]}
  function bKw(){
-  var m=db.m,amt=row.b,pot=(row.tx||[]).reduce(function(a,x){return a+x.v},0),rows=[["Sudah terima dari","Bendahara "+(m.sekolah||"sekolah")],["Uang sejumlah","Rp"+rp(amt)],["Terbilang",tbl0(amt)],["Untuk pembayaran",row.uraian+(row.bukti?" (bukti "+row.bukti+")":"")]];
+  var m=db.m,amt=row.b,pot=(row.tx||[]).reduce(function(a,x){return a+x.v},0),rows=[["Sudah terima dari","Bendahara "+(m.sekolah||"sekolah")],["Uang sejumlah","Rp"+rp(amt)],["Terbilang",tbl0(amt)],["Untuk pembayaran",row.uraian]];
   if(pot>0){rows.push(["Potongan pajak",row.tx.map(function(x){return x.j+" Rp"+rp(x.v)}).join(", ")],["Jumlah dibayarkan","Rp"+rp(amt-pot)])}
   return [h("div",{"class":"ttl"},["KWITANSI"]),h("div",{"class":"nmr"},["No. "+V(row.bukti||dk.nok)]),kv(rows),sg([["Yang menerima,",V(dk.pj||dk.pen,"(.....................)"),""],["Bendahara",V(m.bend,"(.....................)"),m.bd_nip]],dtl()),sg([["Mengetahui,\nKepala Sekolah",V(m.kepsek,"(.....................)"),m.kep_nip]])];
  }
@@ -903,13 +908,93 @@ function lap(){
  src.onchange=fillSel;sel.onchange=pick;jen.onchange=function(){vis();draw()};
  P.textContent="";
  P.appendChild(h("div",{"class":"card noprint"},[h("div",{style:"display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px"},[h("button",{type:"button","class":"g",onclick:function(){show(back||"tunai")}},["← Kembali"]),ring]),h("div",{"class":"grid"},[h("label",{hidden:""},[h("span",{},["Sumber data"]),src]),h("label",{"class":"full",hidden:""},[h("span",{},["Transaksi pengeluaran"]),sel]),h("label",{},[h("span",{},["Jenis dokumen"]),jen])]),
-  h("p",{"class":"nt"},["Data dokumen (tanggal, nilai, uraian, nomor bukti, pajak, nama penerima) diambil dari transaksi yang dipilih. Nama penerima otomatis dari Buku Pembantu Tunai; bila perlu bisa diubah di bawah. Isian tersimpan per transaksi."]),
+  h("p",{"class":"nt"},["Data dokumen (tanggal, nilai, uraian, nomor bukti, pajak, nama penerima) diambil dari transaksi yang dipilih. Nama penerima otomatis dari Buku Pembantu Tunai atau, bila kosong, dari Data Petugas (dicocokkan lewat jabatan yang tertulis pada uraian); bila perlu bisa diubah di bawah. Isian tersimpan per transaksi."]),
   gf,itBox,pmBox,h("div",{"class":"bar",style:"margin-top:12px"},[h("button",{type:"button",onclick:function(){window.print()}},["Cetak dokumen"]),h("button",{type:"button","class":"g",onclick:function(){show(back||"tunai")}},["← Kembali"])]),
   h("p",{"class":"nt"},["Isi pasal PKS dan format dokumen adalah contoh standar. Sesuaikan dengan juknis atau ketentuan dinas yang berlaku."])]));
  P.appendChild(out);P.appendChild(info);
  function openLap(k,id){back=cur;src.value=k;jen.value="all";fillSel();sel.value=id;pick();show("lap")}
  DR.openLap=openLap;DR.lap=fillSel;fillSel();return fillSel;
 }
+
+/* ===== Nama penerima otomatis dari Data Petugas: dicocokkan lewat jabatan (atau nama) yang tertulis pada uraian ===== */
+function pnz(t){return String(t||"").toLowerCase().replace(/\s*\([^)]*\)\s*$/,"").replace(/[^a-z0-9]+/g," ").trim()}
+function ptk(t){return pnz(t).split(" ").filter(function(w){return w&&["dan","atau","merangkap","selaku","sebagai","yang","di"].indexOf(w)<0})}
+function petMatch(uraian){
+ var u=pnz(uraian),ut=ptk(uraian),best=null,sc=0;if(!u)return null;
+ function sub(a,b){return a.length>0&&a.every(function(w){return b.indexOf(w)>-1})}
+ function skor(c){
+  var jt=ptk(c.jab),n=pnz(c.nama),s=0;
+  if(sub(jt,ut)){s=1000+jt.join("").length}
+  else if(ut.length&&sub(ut,jt)&&ut.join("").length>=5){s=ut.join("").length}
+  if(n.length>=4&&(" "+u+" ").indexOf(" "+n+" ")>-1)s=Math.max(s,2000+n.length);
+  return s;
+ }
+ (db.p||[]).forEach(function(p){var s=skor(p);if(s>sc){sc=s;best=p}});
+ if(!best){/* cadangan: Kepala Sekolah dan Bendahara dari Profil Sekolah */
+  var m=db.m||{};[{nama:m.kepsek,jab:"Kepala Sekolah"},{nama:m.bend,jab:"Bendahara"}].forEach(function(p){if(p.nama){var s=skor({nama:"",jab:p.jab});if(s>sc){sc=s;best=p}}});
+ }
+ return best;
+}
+function autoPen(uraian){var p=petMatch(uraian);return p&&p.nama?p.nama:""}
+/* ===== IMPOR RPD (PDF & Excel): format Rencana Penggunaan Dana ===== */
+var RPD=(function(){
+ var NUM=/^\(?-?\d+(?:\.\d{3})*(?:,\d+)?\)?$|^\d+(?:,\d+)?$/;
+ var UNITS=/^(ls|oh|org|m[²³¹'123]?|bh|btg|btng|lmbr|kg|dos|zak|sak|unit|ltr|liter|tube|set|pcs|buah|paket|ret|dus|roll|rol|lbr|pasang|titik|hari|bln|bulan|ekor|kali)$/i;
+ var SEC=[[/^pek\.?\s*persiapan$/i,"Pekerjaan Persiapan"],[/^biaya\s+pengelolaan$/i,"Biaya Pengelolaan"],[/^tenaga\s+kerja$/i,"Tenaga Kerja"],[/^material\s+lokal$/i,"Material Lokal"],[/^material\s+non\s*lokal$/i,"Material Non Lokal"],[/^prabot\b/i,"Prabot"],[/^mobilisasi$/i,"Mobilisasi"]];
+ var SKIP=/^(jumlah|total|sub\s*total|no\b|harga\b|biaya\s+(perencanaan|tenaga\s+kerja))/i;
+ function isN(t){return t==="-"||NUM.test(t)}
+ function pn(t){if(t==="-"||t==="")return 0;var n=Number(String(t).replace(/[()]/g,"").replace(/\./g,"").replace(",","."));return isNaN(n)?0:n}
+ function eq(a,b){return Math.abs(a-b)<=Math.max(2,Math.abs(b)*0.0001)}
+ /* Satu baris (daftar token) -> {sec:"..."} untuk judul bagian, {item:{...}} untuk butir, atau null */
+ function line(tokens,sec){
+  var t=tokens.join(" ").split(/\s+/).filter(Boolean),txt=t.join(" ");
+  if(!txt)return null;
+  var k=t.length;while(k>0&&isN(t[k-1]))k--;
+  var nums=t.slice(k);
+  for(var i=0;i<SEC.length;i++)if(SEC[i][0].test(txt)&&(nums.length<3||i===5))return {sec:SEC[i][1]};
+  if(SKIP.test(txt)||nums.length<3)return null;
+  var name=t.slice(0,k),unit="",vi=0;
+  while(name.length&&/^\d{1,3}$/.test(name[0]))name.shift();
+  /* baris tanpa satuan, mis. "Pek. Septictank + Rembesan 1 1,00 ..." */
+  var noUnit=name.length>=2&&!UNITS.test(name[name.length-1])&&nums.length>=4&&/^\d{1,3}$/.test(nums[0])&&pn(nums[0])===pn(nums[1]);
+  if(noUnit)vi=1;else if(name.length>=2)unit=name.pop();
+  var nm=name.join(" ").replace(/^[\d.\s]+(?=[A-Za-z])/,"").trim();
+  if(!nm)return null;
+  var q=pn(nums[vi]);if(!(q>0))return null;
+  var v=nums.slice(vi+1).map(pn),tot=0,h=0;
+  /* Pola kolom RPD: [harga, jumlah, ...] atau [harga dasar, harga, jumlah, ...]; selain itu ambil nilai terbesar */
+  if(v.length>=2&&v[0]>0&&eq(q*v[0],v[1])){h=v[0];tot=v[1]}
+  else if(v.length>=3&&v[1]>0&&eq(q*v[1],v[2])){h=v[1];tot=v[2]}
+  else{v.forEach(function(x){if(x>tot)tot=x});h=tot/q}
+  if(!(tot>0))return null;
+  return {item:{sec:sec||"",uraian:nm,u:unit,q:q,h:h,tot:Math.round(tot)}};
+ }
+ function rows(list){var sec="",out=[];list.forEach(function(tk){var r=line(tk,sec);if(!r)return;if(r.sec)sec=r.sec;else out.push(r.item)});return out}
+ /* Baris Excel (sel) -> daftar token */
+ function fromSheet(rs){
+  return rs.map(function(r){var tk=[];(r||[]).forEach(function(c){if(c==null||c==="")return;tk.push(typeof c==="number"?String(c).replace(".",","):String(c).trim())});return tk}).filter(function(a){return a.length});
+ }
+ var PV="3.11.174",CDN="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/"+PV+"/";
+ function loadLib(){
+  if(window.pdfjsLib)return Promise.resolve(window.pdfjsLib);
+  return new Promise(function(res,rej){
+   var s=document.createElement("script");s.src=CDN+"pdf.min.js";
+   s.onload=function(){if(window.pdfjsLib){window.pdfjsLib.GlobalWorkerOptions.workerSrc=CDN+"pdf.worker.min.js";res(window.pdfjsLib)}else rej(new Error("pdflib"))};
+   s.onerror=function(){rej(new Error("pdfnet"))};document.head.appendChild(s);
+  });
+ }
+ /* PDF -> baris token (dikelompokkan menurut posisi vertikal, diurutkan menurut posisi horizontal) */
+ async function readPdf(f){
+  var lib=await loadLib(),doc=await lib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise,out=[];
+  for(var p=1;p<=doc.numPages;p++){
+   var tc=await(await doc.getPage(p)).getTextContent(),its=tc.items.filter(function(i){return i.str&&i.str.trim()}).map(function(i){return {s:i.str.trim(),x:i.transform[4],y:i.transform[5]}}).sort(function(a,b){return b.y-a.y||a.x-b.x}),cur=null,ls=[];
+   its.forEach(function(i){if(cur&&Math.abs(cur.y-i.y)<=3)cur.t.push(i);else{cur={y:i.y,t:[i]};ls.push(cur)}});
+   ls.forEach(function(l){out.push(l.t.sort(function(a,b){return a.x-b.x}).map(function(i){return i.s}))});
+  }
+  return out;
+ }
+ return {line:line,rows:rows,fromSheet:fromSheet,readPdf:readPdf};
+})();
 
 /* ===== MASTER: satu pintu input, otomatis masuk ke Buku Kas Umum dan Buku Pembantu Tunai ===== */
 function mrow(x){return Math.round((Number(x.q)||0)*(Number(x.h)||0))}
@@ -941,13 +1026,13 @@ function syncMaster(){
 }
 function master(){
  var P=$("p-master"),F={},ed=null,del=null,qin=h("input",{type:"search",placeholder:"Uraian, no. bukti, toko/penerima, tanggal, nilai, jenis","aria-label":"Cari data master"}),tb=h("tbody"),tf=h("tfoot"),err=h("p",{"class":"err",role:"alert"}),info=h("p",{"class":"nt",role:"status"}),sm=h("p",{"class":"nt",style:"font-weight:700"}),pv=h("div",{"class":"full nt"}),
-  fi=h("input",{type:"file",accept:".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",hidden:""}),idt=h("input",{type:"date","aria-label":"Tanggal untuk data impor tanpa kolom tanggal"});
+  fi=h("input",{type:"file",accept:".xlsx,.csv,.pdf,text/csv,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",hidden:""}),idt=h("input",{type:"date","aria-label":"Tanggal untuk data impor tanpa kolom tanggal"});
  idt.value=today();
  function fld(k,l,t,at,cl){var i=t==="select"?h("select",at||{}):h("input",at||{});if(t!=="select")i.type=t;F[k]=i;return h("label",{"class":cl||""},[h("span",{},[l]),i])}
  var bn=document.createTextNode("");
  var pmL=h("div",{style:"display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:4px"}),pmBox=h("div",{"class":"full"},[h("span",{style:"font-weight:600;font-size:.85rem;display:block"},["Pemeriksa barang (diambil dari Data Petugas)"]),pmL,h("p",{"class":"nt"},["Tampil pada Berita Acara Hasil Pemeriksaan Barang. Bila tidak ada yang dipilih, dipakai 4 petugas pertama dari Data Petugas."])]);
  var sat=h("datalist",{id:"msat"},["Paket","Ret","Dus","Buah","Sak","Batang","Lembar","Kg","M2","M3","Unit","OH"].map(function(x){return h("option",{value:x})}));
- var fields=[fld("tipe","Jenis data","select"),fld("tgl","Tanggal","date"),h("div",{"class":"nt",style:"align-self:end;font-weight:700"},[bn]),fld("uraian","Uraian","text",{maxlength:"200"},"full"),fld("pen","Nama toko/penerima (pengeluaran)","text",{maxlength:"100"}),fld("sp","Sumber belanja","select"),fld("nosp","No. pesanan/invoice SIPLah (opsional)","text",{maxlength:"60",placeholder:"Kosong = nomor otomatis seri SIPLah"}),
+ var fields=[fld("tipe","Jenis data","select"),fld("tgl","Tanggal","date"),h("div",{"class":"nt",style:"align-self:end;font-weight:700"},[bn]),fld("uraian","Uraian","text",{maxlength:"200"},"full"),fld("pen","Nama toko/penerima (pengeluaran; kosong = otomatis dari Data Petugas bila jabatan cocok)","text",{maxlength:"100"}),fld("sp","Sumber belanja","select"),fld("nosp","No. pesanan/invoice SIPLah (opsional)","text",{maxlength:"60",placeholder:"Kosong = nomor otomatis seri SIPLah"}),
   fld("q","Jumlah","number",{min:"0",step:"any"}),fld("u","Satuan","text",{maxlength:"30",list:"msat"}),fld("h","Harga satuan (Rp)","number",{min:"0",step:"any"}),
   fld("bel","Jenis belanja (untuk hitung pajak)","select"),fld("pkp","Rekanan PKP (kena PPN)?","select"),fld("npwp","Rekanan punya NPWP?","select"),fld("kual","Kualifikasi penyedia","select"),fld("hari","Jumlah hari kerja","number",{min:"1",step:"any"}),pmBox,pv];
  [["out","Pengeluaran"],["in","Penerimaan"]].forEach(function(o){F.tipe.appendChild(h("option",{value:o[0]},[o[1]]))});
@@ -991,7 +1076,7 @@ function master(){
   if(x.tipe!=="out")return;
   var pm=(x.pem||[]).map(function(id){return db.p.filter(function(z){return z.id===id})[0]}).filter(Boolean).map(function(z){return {nama:z.nama||"",jab:z.jab||"",nip:z.nip||""}}),rid="m"+x.id,items=[{n:x.uraian,q:Number(x.q)||0,u:x.u||"",h:Number(x.h)||0,k:"Baik, sesuai spesifikasi"}],d=db.dok[rid];
   if(d){if(force){d.items=items;if(x.pen)d.pen=x.pen;if(pm.length)d.pem=pm;else delete d.pem}return}
-  db.dok[rid]={pen:x.pen||"",pj:"",jab:"Pemilik/Direktur",alamat:"",npwp:"",tp:x.tgl,nok:"",non:"",nob:"",nopb:"",nop:"",tm:x.tgl,ts:"",bayar:"Pembayaran dilakukan setelah pekerjaan/barang diterima dengan baik dan sesuai, dikurangi pajak yang berlaku.",items:items};if(pm.length)db.dok[rid].pem=pm;
+  var pt=petMatch(x.uraian);db.dok[rid]={pen:x.pen||(pt?pt.nama:""),pj:pt?pt.nama:"",jab:pt&&pt.jab?pt.jab:"Pemilik/Direktur",alamat:"",npwp:"",tp:x.tgl,nok:"",non:"",nob:"",nopb:"",nop:"",tm:x.tgl,ts:"",bayar:"Pembayaran dilakukan setelah pekerjaan/barang diterima dengan baik dan sesuai, dikurangi pajak yang berlaku.",items:items};if(pm.length)db.dok[rid].pem=pm;
  }
  function apply(){syncMaster();save();if(DR.bku)DR.bku();draw()}
  var cg=h("div",{"class":"grid"}),cex=h("p",{"class":"nt"}),crn=h("div",{style:"margin-top:8px"});
@@ -1015,6 +1100,24 @@ function master(){
    crn.appendChild(document.createTextNode(" "));crn.appendChild(h("button",{type:"button","class":"s g",onclick:rnb},["Batal"]));
   }},["Nomori ulang semua data"]));
  }
+ /* Reset: hapus seluruh data master beserta isian dokumen turunannya. Baris BKU/Tunai yang berasal dari master ikut hilang; input manual di buku tidak tersentuh. */
+ var rsBox=h("div",{"class":"noprint",style:"display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap"});
+ function rsBtn(){
+  rsBox.textContent="";
+  rsBox.appendChild(h("button",{type:"button","class":"d",onclick:function(){
+   if(!db.mst.length){say("Data master sudah kosong.");return}
+   rsBox.textContent="";
+   rsBox.appendChild(h("span",{style:"font-weight:600"},["Hapus SELURUH "+db.mst.length+" data master? Data yang berasal dari master di Buku Kas Umum dan Buku Pembantu Tunai juga ikut terhapus. Tindakan ini tidak dapat dibatalkan."]));
+   rsBox.appendChild(h("button",{type:"button","class":"d",onclick:function(){
+    var n=db.mst.length;
+    db.mst.forEach(function(x){delete db.dok["m"+x.id]});
+    db.mst=[];del=null;ed=null;form.hidden=true;rvClose();
+    apply();rsBtn();say("Reset selesai. "+n+" data master dihapus.");
+   }},["Ya, hapus semua"]));
+   rsBox.appendChild(h("button",{type:"button","class":"g",onclick:rsBtn},["Batal"]));
+  }},["Reset data master"]));
+ }
+ rsBtn();
  var cs=h("details",{"class":"noprint"},[h("summary",{},["Pengaturan No. bukti (BKU)"]),
   h("p",{"class":"nt"},["Tiga seri nomor terpisah: penerimaan, pengeluaran biasa, dan belanja SIPLah. Pada data belanja SIPLah Anda bisa mengisi nomor pesanan/invoice dari SIPLah sebagai No. bukti, atau dikosongkan agar memakai seri SIPLah otomatis."]),cg,cex,crn]);
  ex();rnb();
@@ -1028,7 +1131,7 @@ function master(){
   if(tp==="in"&&st&&F.tgl.value<st){err.textContent="Penerimaan tidak boleh bertanggal sebelum tanggal saldo awal Buku Pembantu Tunai ("+dt(st)+").";return}
   var kb=bk();
   if(db.mst.some(function(z){return z.id!==ed&&z.bukti===kb.b})){err.textContent="No. bukti "+kb.b+" sudah dipakai data lain. Ganti nomor pesanan SIPLah atau kosongkan agar nomor otomatis.";return}
-  var o={id:ed||uid(),tipe:tp,tgl:F.tgl.value,bukti:kb.b,sp:kb.sp,nosp:kb.ns,uraian:ur,q:q,u:F.u.value.trim(),h:hh,pen:tp==="out"?F.pen.value.trim():"",bel:tp==="out"?F.bel.value:"",pkp:F.pkp.value,npwp:F.npwp.value,kual:F.kual.value,hari:Number(F.hari.value)||1,pem:tp==="out"?Array.prototype.map.call(pmL.querySelectorAll("input:checked"),function(c){return c.value}):[]};
+  var o={id:ed||uid(),tipe:tp,tgl:F.tgl.value,bukti:kb.b,sp:kb.sp,nosp:kb.ns,uraian:ur,q:q,u:F.u.value.trim(),h:hh,pen:tp==="out"?(F.pen.value.trim()||autoPen(ur)):"",bel:tp==="out"?F.bel.value:"",pkp:F.pkp.value,npwp:F.npwp.value,kual:F.kual.value,hari:Number(F.hari.value)||1,pem:tp==="out"?Array.prototype.map.call(pmL.querySelectorAll("input:checked"),function(c){return c.value}):[]};
   if(ed)db.mst=db.mst.map(function(x){return x.id===ed?o:x});else db.mst.push(o);
   mkDok(o,true);if(ed&&tp==="in")delete db.dok["m"+ed];
   form.hidden=true;ed=null;apply();
@@ -1053,7 +1156,7 @@ function master(){
    if(!tg){errs.push(rn+"tanggal tidak valid.");continue}
    var it={id:uid()+i.toString(36),tgl:tg,bukti:String(g("k")==null?"":g("k")).trim(),uraian:ur.slice(0,200),q:q,u:String(g("u")==null?"":g("u")).trim().slice(0,30),pen:"",bel:"",pkp:"tidak",npwp:"ya",kual:"0",hari:1};
    if(a>0){it.tipe="in";it.h=a/q}
-   else{it.tipe="out";if(!(hh>0)&&b>0)hh=b/q;if(!(hh>0)){errs.push(rn+"penerimaan, harga satuan, dan pengeluaran kosong/0.");continue}it.h=hh}
+   else{it.tipe="out";it.pen=autoPen(ur);if(!(hh>0)&&b>0)hh=b/q;if(!(hh>0)){errs.push(rn+"penerimaan, harga satuan, dan pengeluaran kosong/0.");continue}it.h=hh}
    if(db.L.bku.sd&&it.tgl<db.L.bku.sd){errs.push(rn+"tanggal sebelum tanggal saldo awal Buku Kas Umum ("+dt(db.L.bku.sd)+").");continue}
    if(it.tipe==="in"&&db.L.tunai.sd&&it.tgl<db.L.tunai.sd){errs.push(rn+"penerimaan sebelum tanggal saldo awal Buku Pembantu Tunai.");continue}
    items.push(it);
@@ -1061,25 +1164,89 @@ function master(){
   return {items:items,errs:errs};
  }
  function sg(x){return [x.tgl,x.tipe,x.uraian,Number(x.q)||0,Math.round((Number(x.h)||0)*100)].join("|")}
+ /* ===== Pratinjau impor format RPD (PDF atau Excel) ===== */
+ var rv=h("div",{"class":"card noprint",hidden:"",role:"region","aria-label":"Pratinjau impor RPD"}),rvI=[];
+ function rvClose(){rv.hidden=true;rv.textContent="";rvI=[]}
+ function rvShow(items,nm){
+  rvI=items.map(function(x){return {x:x,on:true}});rv.textContent="";rv.hidden=false;
+  var ms=h("select",{"aria-label":"Jenis belanja untuk data impor"},[h("option",{value:"0"},["Tanpa pajak (jenis belanja diisi nanti lewat Edit)"]),h("option",{value:"1"},["Otomatis sesuai bagian RPD (material & persiapan = pembelian barang, tenaga kerja = upah tukang)"])]),
+   su=h("p",{"class":"nt",style:"font-weight:700"}),go=h("button",{type:"button"},["Impor"]),tbd=h("tbody"),all=h("input",{type:"checkbox","aria-label":"Pilih semua baris"}),cks=[];
+  all.checked=true;ms.value="1";
+  function upd(){var n=0,t=0;rvI.forEach(function(r){if(r.on){n++;t+=Math.round(r.x.tot)}});su.textContent=n+" dari "+rvI.length+" baris dipilih | Total Rp"+rp(t);go.textContent="Impor "+n+" data sebagai Pengeluaran";go.disabled=!n;all.checked=n===rvI.length}
+  var last=null;
+  rvI.forEach(function(r,i){
+   var c=h("input",{type:"checkbox","aria-label":"Pilih "+r.x.uraian});c.checked=true;c.onchange=function(){r.on=c.checked;upd()};cks.push(c);
+   if(r.x.sec!==last){last=r.x.sec;tbd.appendChild(h("tr",{},[h("td",{colspan:"6",style:"font-weight:700"},[last||"Tanpa bagian"])]))}
+   tbd.appendChild(h("tr",{},[h("td",{},[c]),h("td",{},[r.x.uraian]),h("td",{"class":"n"},[String(r.x.q).replace(".",",")]),h("td",{},[r.x.u]),h("td",{"class":"n"},[rp(Math.round(r.x.h*100)/100)]),h("td",{"class":"n"},[rp(r.x.tot)])]))
+  });
+  all.onchange=function(){rvI.forEach(function(r,i){r.on=all.checked;cks[i].checked=all.checked});upd()};
+  go.onclick=function(){
+   var tg=idt.value;
+   if(!tg){say("Isi dulu \u201cTanggal untuk data impor\u201d.",1);return}
+   if(db.L.bku.sd&&tg<db.L.bku.sd){say("Tanggal untuk data impor tidak boleh sebelum tanggal saldo awal Buku Kas Umum ("+dt(db.L.bku.sd)+").",1);return}
+   var auto=ms.value==="1",ex={},add=[],dup=0;
+   db.mst.forEach(function(x){ex[sg(x)]=1});
+   rvI.filter(function(r){return r.on}).forEach(function(r,i){
+    var x=r.x,it={id:uid()+i.toString(36),tipe:"out",tgl:tg,bukti:"",uraian:x.uraian.slice(0,200),q:x.q,u:String(x.u||"").slice(0,30),h:x.h,pen:autoPen(x.uraian),bel:"",pkp:"tidak",npwp:"ya",kual:"0",hari:1};
+    if(auto){var b=/tenaga/i.test(x.sec)?"tkg":/material|persiapan/i.test(x.sec)?"brg":"";it.bel=b;if(b==="tkg")it.hari=Math.max(1,Math.round(x.q))}
+    if(ex[sg(it)]){dup++;return}ex[sg(it)]=1;add.push(it);
+   });
+   add.forEach(function(x){x.bukti=nextBukti("out");db.mst.push(x);mkDok(x,false)});
+   if(add.length)apply();
+   rvClose();
+   var t=[add.length+" data pengeluaran dari RPD ditambahkan ke Master (tanggal "+dt(tg)+") dan otomatis masuk ke Buku Kas Umum dan Buku Pembantu Tunai."];
+   if(dup)t.push(dup+" baris sama persis dengan data yang sudah ada (dilewati).");
+   say(t.join(" "));
+  };
+  rv.appendChild(h("h2",{style:"margin:0;font-size:1.05rem"},["Pratinjau impor RPD"+(nm?" \u2014 "+nm:"")]));
+  rv.appendChild(h("p",{"class":"nt"},["Periksa hasil baca file. Hilangkan centang pada baris yang tidak ingin diimpor. Nilai = jumlah \u00d7 harga satuan sebelum pajak. Tanggal memakai isian \u201cTanggal untuk data impor\u201d di atas."]));
+  rv.appendChild(h("label",{},[h("span",{},["Jenis belanja (untuk hitung pajak)"]),ms]));
+  rv.appendChild(h("div",{"class":"scroll",style:"max-height:380px;overflow:auto;margin-top:8px"},[h("table",{style:"min-width:640px"},[h("thead",{},[h("tr",{},[h("th",{},[all]),h("th",{},["Uraian"]),h("th",{"class":"n"},["Jumlah"]),h("th",{},["Satuan"]),h("th",{"class":"n"},["Harga satuan"]),h("th",{"class":"n"},["Nilai"])])]),tbd])]));
+  rv.appendChild(su);
+  rv.appendChild(h("div",{style:"display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"},[go,h("button",{type:"button","class":"g",onclick:function(){rvClose();say("Impor dibatalkan.")}},["Batal"])]));
+  upd();if(rv.scrollIntoView)rv.scrollIntoView({block:"nearest"});
+ }
+ function isTunai(rows){
+  for(var i=0;i<Math.min(rows.length,40);i++){var hs=(rows[i]||[]).map(XL.norm);if(hs.indexOf("uraian")>-1&&hs.indexOf("jumlah")>-1&&(hs.indexOf("penerimaan")>-1||hs.indexOf("pengeluaran")>-1||hs.indexOf("hargasatuan")>-1))return true}
+  return false;
+ }
+ function impTunai(res){
+  if(res.fatal){say(res.fatal,1);return}
+  var ex={};db.mst.forEach(function(x){ex[sg(x)]=1});
+  var add=res.items.filter(function(x){return !ex[sg(x)]&&(ex[sg(x)]=1)}),dup=res.items.length-add.length;
+  add.sort(function(a,b){return a.tgl<b.tgl?-1:a.tgl>b.tgl?1:0});
+  add.forEach(function(x){if(!x.bukti)x.bukti=nextBukti(x.tipe);db.mst.push(x);mkDok(x,false)});
+  if(add.length)apply();
+  var t=[add.length+" data ditambahkan ke Master dan otomatis masuk ke Buku Kas Umum dan Buku Pembantu Tunai."];
+  if(dup)t.push(dup+" baris sama persis dengan data yang sudah ada (dilewati).");
+  if(res.errs.length)t.push(res.errs.length+" baris bermasalah tidak diimpor: "+res.errs.slice(0,5).join(" ")+(res.errs.length>5?" dan lainnya.":""));
+  say(t.join(" "),!add.length&&res.errs.length);
+ }
+ var FMT="Format yang dikenali: (1) RPD/RAB dengan kolom Uraian/Material, Satuan, Volume, Harga, Jumlah Harga (PDF atau Excel); (2) Excel Buku Tunai dengan kolom No, Uraian, Jumlah, Satuan, Harga Satuan, Penerimaan, Pengeluaran.";
  fi.onchange=function(){
   var f=fi.files[0];fi.value="";if(!f)return;
-  XL.readFile(f).then(function(rows){
-   var res=impRows(rows);if(res.fatal){say(res.fatal,1);return}
-   var ex={};db.mst.forEach(function(x){ex[sg(x)]=1});
-   var add=res.items.filter(function(x){return !ex[sg(x)]&&(ex[sg(x)]=1)}),dup=res.items.length-add.length;
-   add.sort(function(a,b){return a.tgl<b.tgl?-1:a.tgl>b.tgl?1:0});
-   add.forEach(function(x){if(!x.bukti)x.bukti=nextBukti(x.tipe);db.mst.push(x);mkDok(x,false)});
-   if(add.length)apply();
-   var t=[add.length+" data ditambahkan ke Master dan otomatis masuk ke Buku Kas Umum dan Buku Pembantu Tunai."];
-   if(dup)t.push(dup+" baris sama persis dengan data yang sudah ada (dilewati).");
-   if(res.errs.length)t.push(res.errs.length+" baris bermasalah tidak diimpor: "+res.errs.slice(0,5).join(" ")+(res.errs.length>5?" dan lainnya.":""));
-   say(t.join(" "),!add.length&&res.errs.length);
-  }).catch(function(e){say(e&&e.message==="xls"?"Format .xls tidak didukung. Simpan sebagai .xlsx atau .csv.":e&&e.message==="browser"?"Browser ini belum mendukung baca .xlsx. Simpan sebagai .csv lalu impor.":"File tidak dapat dibaca. Gunakan .xlsx atau .csv dengan format kolom Buku Tunai.",1)});
+  rvClose();
+  var isPdf=/\.pdf$/i.test(f.name)||f.type==="application/pdf";
+  say("Membaca file "+f.name+"\u2026");
+  (isPdf?RPD.readPdf(f).then(function(ls){
+    if(!ls.length)throw new Error("kosong");
+    var it=RPD.rows(ls);
+    if(!it.length)throw new Error("format");
+    rvShow(it,f.name);say("File dibaca: "+it.length+" butir ditemukan. Periksa pratinjau lalu tekan tombol Impor.");
+   }):XL.readFile(f).then(function(rows){
+    if(isTunai(rows)){impTunai(impRows(rows));return}
+    var it=RPD.rows(RPD.fromSheet(rows));
+    if(it.length){rvShow(it,f.name);say("File dibaca: "+it.length+" butir ditemukan. Periksa pratinjau lalu tekan tombol Impor.");return}
+    var res=impRows(rows);say(res.fatal?FMT:"Tidak ada data yang dapat dibaca. "+FMT,1);
+   })).catch(function(e){
+    var m=e&&e.message;
+    say(m==="xls"?"Format .xls tidak didukung. Simpan sebagai .xlsx atau .csv.":m==="browser"?"Browser ini belum mendukung baca .xlsx. Simpan sebagai .csv lalu impor.":m==="pdfnet"||m==="pdflib"?"Pembaca PDF gagal dimuat (perlu internet). Periksa koneksi lalu coba lagi, atau gunakan file Excel.":m==="kosong"?"PDF tidak berisi teks yang dapat dibaca (kemungkinan hasil scan). Gunakan file Excel atau PDF hasil ekspor dari Excel.":m==="format"?"PDF terbaca tetapi susunan kolom tidak dikenali. "+FMT:"File tidak dapat dibaca. "+FMT,1);
+   });
  };
  function draw(){
   tb.textContent="";
   var list=db.mst.map(function(x,i){return {x:x,i:i}}).sort(function(a,b){return a.x.tgl<b.x.tgl?-1:a.x.tgl>b.x.tgl?1:a.i-b.i}).map(function(z){return z.x}),ti=0,to=0,qs=qin.value.trim().toLowerCase(),mc=0,fa=0,fb=0;
-  if(!list.length)tb.appendChild(h("tr",{},[h("td",{colspan:"10","class":"empty"},["Belum ada data master. Tekan “Tambah data” atau “Impor Excel”."])]));
+  if(!list.length)tb.appendChild(h("tr",{},[h("td",{colspan:"10","class":"empty"},["Belum ada data master. Tekan “Tambah data” atau “Impor Excel / PDF”."])]));
   list.forEach(function(x,n){
    var v=mrow(x),a=x.tipe==="in";if(a)ti+=v;else to+=v;
    if(qs){var hs=[dt(x.tgl),x.tgl,x.bukti,x.uraian,x.pen,x.u,String(x.q),rp(x.h),rp(v),String(v),a?"penerimaan":"pengeluaran",x.sp?"siplah":"",(BEL.filter(function(b){return b[0]===x.bel})[0]||["",""])[1]].join(" ").toLowerCase();if(!qs.split(/\s+/).every(function(t){return hs.indexOf(t)>-1}))return}
@@ -1105,11 +1272,11 @@ function master(){
  }
  P.textContent="";
  P.appendChild(h("div",{"class":"phead"},[h("h2",{},["Master"]),h("div",{"class":"ph"})]));
- P.appendChild(h("div",{"class":"bar noprint"},[h("button",{type:"button",onclick:function(){open(null)}},["Tambah data"]),h("button",{type:"button","class":"g",onclick:function(){fi.click()}},["Impor Excel"]),h("label",{},[h("span",{},["Tanggal untuk data impor (bila Excel tanpa kolom tanggal)"]),idt]),printBtn(),fi]));
- P.appendChild(h("p",{"class":"nt noprint"},["Input di sini sekali, lalu otomatis terbaca di dua buku. Penerimaan masuk ke Buku Kas Umum dan Buku Pembantu Tunai. Pengeluaran masuk ke Buku Kas Umum (kolom Pengeluaran), lalu otomatis tampil di Buku Pembantu Tunai, dan pajaknya masuk Buku Pajak bila jenis belanja dipilih. Ubah atau hapus hanya di menu ini. Nilai = jumlah × harga satuan. Impor Excel memakai kolom: No, Uraian, Jumlah, Satuan, Harga Satuan, Penerimaan, Pengeluaran (kolom Tanggal opsional). No. bukti dibuat otomatis: BKM-001 dst untuk penerimaan dan BKK-001 dst untuk pengeluaran."]));
+ P.appendChild(h("div",{"class":"bar noprint"},[h("button",{type:"button",onclick:function(){open(null)}},["Tambah data"]),h("button",{type:"button","class":"g",onclick:function(){fi.click()}},["Impor Excel / PDF"]),h("label",{},[h("span",{},["Tanggal untuk data impor (bila file tanpa kolom tanggal, termasuk RPD)"]),idt]),printBtn(),rsBox,fi]));
+ P.appendChild(h("p",{"class":"nt noprint"},["Input di sini sekali, lalu otomatis terbaca di dua buku. Penerimaan masuk ke Buku Kas Umum dan Buku Pembantu Tunai. Pengeluaran masuk ke Buku Kas Umum (kolom Pengeluaran), lalu otomatis tampil di Buku Pembantu Tunai, dan pajaknya masuk Buku Pajak bila jenis belanja dipilih. Ubah atau hapus hanya di menu ini. Nilai = jumlah × harga satuan. Impor Excel/PDF mengenali dua format: (1) RPD/RAB (kolom Uraian atau Material, Satuan, Volume, Harga, Jumlah Harga; bagian Pekerjaan Persiapan, Biaya Pengelolaan, Tenaga Kerja, Material Lokal, dan Material Non Lokal), ditampilkan dulu sebagai pratinjau lalu masuk sebagai Pengeluaran; (2) Buku Tunai (kolom No, Uraian, Jumlah, Satuan, Harga Satuan, Penerimaan, Pengeluaran; kolom Tanggal opsional). No. bukti dibuat otomatis: BKM-001 dst untuk penerimaan dan BKK-001 dst untuk pengeluaran."]));
  P.appendChild(cs);
  P.appendChild(h("div",{"class":"bar noprint"},[h("label",{style:"flex:1 1 300px"},[h("span",{},["Cari data master"]),qin])]));
- P.appendChild(info);P.appendChild(form);
+ P.appendChild(info);P.appendChild(rv);P.appendChild(form);
  P.appendChild(h("div",{"class":"scroll"},[h("table",{style:"min-width:900px"},[h("thead",{},[h("tr",{},["No","Tanggal","No. bukti","Uraian","Jumlah","Satuan","Harga satuan","Penerimaan","Pengeluaran"].map(function(x,i){return h("th",{"class":i===4||i>=6?"n":""},[x])}).concat([h("th",{"class":"noprint"},["Aksi"])]))]),tb,tf])]));
  P.appendChild(sm);
  qin.oninput=draw;DR.master=draw;draw();return draw;
