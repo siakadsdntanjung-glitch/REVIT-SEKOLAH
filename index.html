@@ -1313,7 +1313,7 @@ function lap(){
     sg([["\u00a0\n\u00a0\nNama Penerima,",V(terima,"(.....................)"),""],["Lunas dibayar,\nBendahara",V(m.bend,"(.....................)"),m.bd_nip]],dtl()),sg([["Setuju dibayar,\nMengetahui,\nKepala Sekolah",V(m.kepsek,"(.....................)"),m.kep_nip]])]);
   }finally{dk=oDk}
  }
- var kwT=h("select",{"aria-label":"Dokumen yang dicetak"}),KWJ={kw:"Kwitansi",np:"Nota Pesan",pb:"Surat Hasil Pemeriksaan",bt:"Berita Acara Serah Terima (BAST)"},kwX=h("div");
+ var kwT=h("select",{"aria-label":"Dokumen yang dicetak"}),KWJ={kw:"Kwitansi",np:"Nota Pesan",pb:"Surat Hasil Pemeriksaan",bt:"Berita Acara Serah Terima (BAST)",all:"Semua dokumen sesuai panduan (+ Kwitansi)"},kwX=h("div");
  Object.keys(KWJ).forEach(function(k){kwT.appendChild(h("option",{value:k},[KWJ[k]]))});
  function kwMode(){kwX.hidden=kwT.value!=="kw"}
  kwT.onchange=function(){kwMode();jen.value=kwT.value;vis();tampil()};
@@ -1361,13 +1361,13 @@ function lap(){
   h("div",{"class":"bar"},[h("button",{type:"button","class":"s g",onclick:function(){kwShown().forEach(function(r){kwOn[r.id]=true});kwList();tampil()}},["Centang semua"]),h("button",{type:"button","class":"s g",onclick:function(){kwOn={};kwList();tampil()}},["Hapus centang"]),h("button",{type:"button",onclick:kwPrint},["Cetak dokumen terpilih"])])]);
  src.onchange=fillSel;sel.onchange=pick;jen.onchange=function(){vis();if(KWJ[jen.value]){kwT.value=jen.value;kwMode();tampil()}else draw()};
  P.textContent="";
- P.appendChild(h("div",{"class":"card noprint"},[h("div",{style:"display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px"},[h("button",{type:"button","class":"g",onclick:function(){show(back||"tunai")}},["← Kembali"]),ring]),h("div",{"class":"grid"},[h("label",{hidden:""},[h("span",{},["Sumber data"]),src]),h("label",{"class":"full",hidden:""},[h("span",{},["Transaksi pengeluaran"]),sel]),h("label",{},[h("span",{},["Jenis dokumen"]),jen])]),
+ P.appendChild(h("div",{"class":"card noprint"},[h("div",{style:"display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px"},[h("button",{type:"button","class":"g",onclick:function(){show(back||"tunai")}},["← Kembali"]),ring]),h("div",{"class":"grid"},[h("label",{hidden:""},[h("span",{},["Sumber data"]),src]),h("label",{"class":"full"},[h("span",{},["Transaksi pengeluaran"]),sel]),h("label",{},[h("span",{},["Jenis dokumen"]),jen])]),
   h("p",{"class":"nt"},["Data dokumen (tanggal, nilai, uraian, nomor bukti, pajak, nama penerima) diambil dari transaksi yang dipilih. Nama penerima otomatis dari Buku Pembantu Tunai atau, bila kosong, dari Data Petugas (dicocokkan lewat jabatan yang tertulis pada uraian); bila perlu bisa diubah di bawah. Isian tersimpan per transaksi."]),
   gf,itBox,cmpBox,pmBox,h("div",{"class":"bar",style:"margin-top:12px"},[h("button",{type:"button",onclick:function(){window.print()}},["Cetak dokumen"]),h("button",{type:"button","class":"g",onclick:function(){show(back||"tunai")}},["← Kembali"])]),
   h("p",{"class":"nt"},["Dokumen Perencanaan, Pembandingan, Negosiasi, SPK, Hasil Pemeriksaan, dan BAST mengikuti Format Dokumen pada panduan (tanpa kop). Kwitansi, Nota Pesan, dan PKS tidak ada dalam panduan."])]));
  P.appendChild(kwCard);P.appendChild(out);P.appendChild(info);
- function openLap(k,id){back=cur;src.value=k;jen.value="all";fillSel();sel.value=id;pick();show("lap")}
- DR.kwit=function(j){back="cetak";src.value="bku";kwT.value=j||"kw";kwMode();jen.value=kwT.value;kwList();vis();tampil();show("lap");setTimeout(function(){kwCard.scrollIntoView({behavior:"smooth",block:"start"})},100)};
+ function openLap(k,id){back=cur;src.value=k;jen.value="all";kwOn={};fillSel();sel.value=id;pick();show("lap")}
+ DR.kwit=function(j){back="cetak";src.value="bku";kwT.value=j||"kw";kwMode();jen.value=kwT.value;fillSel();vis();tampil();show("lap");setTimeout(function(){kwCard.scrollIntoView({behavior:"smooth",block:"start"})},100)};
  DR.openLap=openLap;DR.lap=fillSel;fillSel();return fillSel;
 }
 
