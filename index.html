@@ -440,6 +440,12 @@ function barisTutupBku(saldo,bank,tunai){return [["Saldo Buku Kas Umum","",saldo
 function barisTutupTunai(saldo){return [["Saldo Buku Pembantu Kas Tunai","",saldo],["Terdiri dari","",""],["1. Saldo Uang Tunai",saldo,""],[null,"",saldo],[null,"Perbedaan",0]]}
 /* Penarikan tunai hanya memindahkan uang bank ke kas: di BKU dicatat masuk dan keluar */
 function masukBku(k,r){return r.a||(k==="bku"&&r.b>0&&isTarik(r)?r.b:0)}
+/* Ceklis Data Master: bila ada yang dicentang, BKU dan Buku Tunai hanya menampilkan pengeluaran itu (penerimaan tetap tampil) */
+function jumlahCek(){var C=db.cek||{};return db.mst?db.mst.filter(function(x){return C[x.id]&&x.tipe!=="in"}).length:0}
+function lolosCek(r){if(!jumlahCek())return true;var C=db.cek;
+ if(r.srcId){var q=db.L.bku.r.filter(function(z){return z.id===r.srcId})[0];if(q&&q!==r&&!(r.a>0&&!r.pj))return lolosCek(q)}
+ if(r.m&&C[r.m])return true;
+ return r.a>0&&!r.pj&&!isPajak(r)}
 function today(){return new Date().toISOString().slice(0,10)}
 function uid(){return "i"+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 /* Buku Pembantu Tunai: setiap transaksi BKU yang nilainya ada di kolom Pengeluaran otomatis menjadi pengeluaran tunai (mulai tanggal saldo awal tunai). */
@@ -923,6 +929,7 @@ function ledger(key){
   if(key==="tunai"){var man=L.r.filter(function(z){return z.b>0}),dob=man.filter(function(z){return db.L.bku.r.some(function(q){return q.b===z.b&&q.tgl===z.tgl})});tw.textContent=man.length?"Ada "+man.length+" pengeluaran manual lama di buku ini"+(dob.length?" ("+dob.length+" tampak sama dengan transaksi BKU: tanggal dan nilai sama)":"")+". Pengeluaran kini otomatis dari Buku Kas Umum, jadi hapus baris manual yang dobel agar saldo tidak terhitung dua kali.":""}
   var arr=base.map(function(r,i){return {r:r,i:i}}).sort(function(x,y){return x.r.tgl<y.r.tgl?-1:x.r.tgl>y.r.tgl?1:x.i-y.i});
   if(key==="bku")arr=susunBku(base);
+  if(key!=="pajak"){arr=arr.filter(function(x){return lolosCek(x.induk||x.r)});cekInfo.textContent=jumlahCek()?"Ceklis aktif: hanya "+jumlahCek()+" pengeluaran tercentang di Data Master yang tampil. Jumlah dan saldo dihitung dari baris yang tampil.":""}
   var sl=saList(key),run=0;
   sl.forEach(function(x){run+=Number(x.a)||0;tb.appendChild(h("tr",{"class":"sub"},[h("td",{},[x.tgl?(key==="pajak"?dt(x.tgl):tglYY(x.tgl)):""]),h("td",{},[x.bukti||""]),h("td",{style:"padding-left:22px"},[x.uraian||"(tanpa uraian)"]),h("td",{"class":"n"},[rp(x.a)]),h("td"),h("td",{"class":"n"},[rp(run)]),h("td",{"class":"noprint"})]))});
   if(sl.length!==1){var r0=h("tr",{},[h("td",{colspan:String(n-4)},[h("b",{},[(sl.length?"Jumlah saldo awal":"Saldo awal")+(L.sd?" per "+(key==="pajak"?dt(L.sd):tglYY(L.sd)):"")])]),h("td",{"class":"n"},[sl.length||!bal?"":rp(bal)]),h("td"),h("td",{"class":"n"},[rp(bal)]),h("td",{"class":"noprint"})]);tb.appendChild(r0)}
@@ -949,8 +956,8 @@ function ledger(key){
   if(qs)tf.appendChild(h("tr",{},[h("td",{colspan:String(n-4)},["Jumlah hasil pencarian ("+mc+" dari "+arr.length+" transaksi)"]),h("td",{"class":"n"},[rp(fa)]),h("td",{"class":"n"},[rp(fb)]),h("td"),h("td",{"class":"noprint"})]));
   tf.appendChild(h("tr",{},[h("td",{colspan:String(n-4)},["Jumlah"]),h("td",{"class":"n"},[rp(ti)]),h("td",{"class":"n"},[rp(to)]),h("td",{"class":"n"+(bal<0?" neg":"")},[rp(bal)]),h("td",{"class":"noprint"})]));
   if(key==="bku"||key==="tunai"){
-   var akhir=base.reduce(function(m,r){return r.tgl>m?r.tgl:m},L.sd||"");
-   var tutup=function(){var t=barisBuku("tunai").concat(autoRows("tunai")).reduce(function(s,r){return s+(r.a||0)-(r.b||0)},saT("tunai"));tutupEl.textContent="";tutupEl.appendChild(key==="bku"?tutupTemplate("Buku Kas Umum",akhir,barisTutupBku(bal,bal-t,t)):tutupTemplate("Buku Pembantu Kas Tunai",akhir,barisTutupTunai(bal)))};
+   var akhir=arr.reduce(function(m,x){return x.r.tgl>m?x.r.tgl:m},L.sd||"");
+   var tutup=function(){var t=barisBuku("tunai").concat(autoRows("tunai")).filter(lolosCek).reduce(function(s,r){return s+(r.a||0)-(r.b||0)},saT("tunai"));tutupEl.textContent="";tutupEl.appendChild(key==="bku"?tutupTemplate("Buku Kas Umum",akhir,barisTutupBku(bal,bal-t,t)):tutupTemplate("Buku Pembantu Kas Tunai",akhir,barisTutupTunai(bal)))};
    tutup();if(key==="bku")DR.tutupBku=tutup;else if(DR.tutupBku)DR.tutupBku();
   }
  }
@@ -998,7 +1005,7 @@ function ledger(key){
  var xb=c.pj?[]:[
   h("button",{type:"button","class":"g",onclick:function(){try{XL.download(XL.exportData(key),nm()+"_"+today()+".xlsx")}catch(e){say("Gagal membuat file Excel.",1)}}},["Unduh Excel"]),fi];
  P.appendChild(h("div",{"class":"bar noprint"},[h("label",{},[h("span",{},["Saldo awal (Rp)"]),saldo]),h("label",{},[h("span",{},["Tanggal saldo awal"]),sdt]),].concat(c.pj?[h("button",{type:"button",onclick:function(){open(null)}},["Tambah transaksi"])]:[],[h("label",{style:"flex:1 1 240px"},[h("span",{},["Cari transaksi"]),qin]),h("button",{type:"button","class":"g",onclick:function(){DR.buku("b"+key)}},["Cetak (format panduan)"]),c.pj?h("button",{type:"button",onclick:function(){DR.buku("brekap")}},["Cetak rekapan pajak"]):""],xb)));
- P.appendChild(imp);if(srBox)P.appendChild(srBox);if(key==="tunai"){P.appendChild(tw)}
+ P.appendChild(imp);if(srBox)P.appendChild(srBox);var cekInfo=h("p",{"class":"nt noprint",role:"status",style:"font-weight:700"});if(key!=="pajak")P.appendChild(cekInfo);if(key==="tunai"){P.appendChild(tw)}
  if(key==="bku"){var pp=h("input",{type:"checkbox",style:"width:auto;margin:0"});pp.checked=!!(db.pjo&&db.pjo.per);pp.onchange=function(){db.pjo=Object.assign({},db.pjo,{per:pp.checked});save();draw()};
   P.appendChild(h("label",{"class":"noprint",style:"display:flex;gap:8px;align-items:center;font-weight:400"},[pp,"Tampilkan pajak per transaksi (matikan bila pajak dicatat kolektif di Buku Pajak)"]))}
  if(key==="bku")P.appendChild(h("div",{"class":"bar noprint"},[h("button",{type:"button","class":"g",onclick:function(){if(confirm("Kembalikan semua baris pajak yang diubah atau dihapus?")){db.pjo=Object.assign({},db.pjo,{ubah:{}});save();draw()}}},["Kembalikan semua baris pajak"])]));
@@ -2162,7 +2169,11 @@ function master(){
   add("Total saldo awal Buku Kas Umum: Rp"+rp(bs+sv)+" | Saldo akhir Buku Kas Umum: Rp"+rp(endBal("bku"))+" | Saldo akhir Buku Pembantu Tunai: Rp"+rp(endBal("tunai")),"nt");
   if(bs>0&&sv>0)add("⚠ Saldo awal terhitung dua kali di Buku Kas Umum: Rp"+rp(bs)+" di kolom saldo awal dan Rp"+rp(sv)+" dari Master. Kosongkan salah satunya agar saldo benar.","err");
  }
+ var cekTxt=h("span",{style:"font-weight:700"});
+ function setCek(list,on){var C=Object.assign({},db.cek);list.forEach(function(x){if(on)C[x.id]=1;else delete C[x.id]});db.cek=C;save();draw();if(DR.bku)DR.bku();if(DR.tunai)DR.tunai()}
+ function yangTampil(){var qs=qin.value.trim().toLowerCase().split(/\s+/).filter(Boolean);return db.mst.filter(function(x){var t=[dt(x.tgl),x.tgl,x.bukti,x.uraian,x.pen,x.u].join(" ").toLowerCase();return x.tipe!=="in"&&qs.every(function(w){return t.indexOf(w)>-1})})}
  function draw(){
+  cekTxt.textContent=jumlahCek()+" item diceklis";
   tb.textContent="";pnNama();pnInfo();
   var list=db.mst.map(function(x,i){return {x:x,i:i}}).sort(function(a,b){return a.x.tgl<b.x.tgl?-1:a.x.tgl>b.x.tgl?1:a.i-b.i}).map(function(z){return z.x}),ti=0,to=0,qs=qin.value.trim().toLowerCase(),mc=0,fa=0,fb=0;
   if(!list.length)tb.appendChild(h("tr",{},[h("td",{colspan:"10","class":"empty"},["Belum ada data master. Tekan “Tambah data” atau “Impor Excel / PDF”."])]));
@@ -2209,6 +2220,8 @@ function master(){
    }
    var ut=h("td",{"class":"ur"},[x.uraian]);
    if(x.pen)ut.appendChild(h("span",{"class":"mt"},[h("b",{},["Toko/penerima: "]),x.pen]));
+   if(!a){var ck=h("input",{type:"checkbox",style:"width:20px;height:20px;margin:0","aria-label":"Cetak di buku: "+x.uraian});ck.checked=!!(db.cek&&db.cek[x.id]);ck.onchange=function(){setCek([x],ck.checked)};
+    ut.appendChild(h("label",{"class":"noprint",style:"display:flex;gap:8px;align-items:center;margin-top:6px;font-weight:700"},[ck,"Cetak di BKU & Buku Tunai"]))}
    if(x.sp)ut.appendChild(h("span",{"class":"mt"},[h("b",{},["Belanja SIPLah"])]));
    if(x.bel)ut.appendChild(h("span",{"class":"mt"},[h("b",{},["Jenis belanja: "]),(BEL.filter(function(b){return b[0]===x.bel})[0]||["",""])[1]]));
    var no=h("td",{},[String(n+1)]);if(!a){var pc=h("input",{type:"checkbox","class":"noprint",style:"width:18px;height:18px;margin:4px 0 0;display:block","aria-label":"Pilih "+x.uraian});pc.checked=!!pnPilih[x.id];pc.onchange=function(){pnPilih[x.id]=pc.checked;pnInfo()};no.appendChild(pc)}
@@ -2340,6 +2353,7 @@ function master(){
  P.appendChild(rbCard);
  P.appendChild(h("div",{"class":"bar noprint"},[h("label",{style:"flex:1 1 300px"},[h("span",{},["Cari data master"]),qin])]));
  P.appendChild(info);P.appendChild(rv);P.appendChild(form);P.appendChild(pnCard);
+ P.appendChild(h("div",{"class":"bar noprint",style:"align-items:center"},[cekTxt,h("button",{type:"button","class":"s",onclick:function(){setCek(yangTampil(),true)}},["Ceklis semua hasil pencarian"]),h("button",{type:"button","class":"s g",onclick:function(){setCek(db.mst,false)}},["Kosongkan ceklis"]),h("button",{type:"button","class":"s g",onclick:function(){show("bku")}},["Lihat Buku Kas Umum"]),h("button",{type:"button","class":"s g",onclick:function(){show("tunai")}},["Lihat Buku Tunai"])]));
  P.appendChild(h("div",{"class":"scroll tmw"},[h("table",{"class":"tm"},[h("colgroup",{},[44,98,150,0,66,76,118,118,118,184].map(function(w,i){return h("col",{"class":i===9?"noprint":"",style:w?"width:"+w+"px":""})})),h("thead",{},[h("tr",{},["No","Tanggal","No. bukti","Uraian","Jumlah","Satuan","Harga satuan","Penerimaan","Pengeluaran"].map(function(x,i){return h("th",{"class":i===4||i>=6?"n":""},[x])}).concat([h("th",{"class":"noprint"},["Aksi"])]))]),tb,tf])]));
  P.appendChild(sm);P.appendChild(ck);
  qin.oninput=draw;DR.master=draw;draw();return draw;
